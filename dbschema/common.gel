@@ -35,6 +35,8 @@ module default {
 
   scalar type TreeVisibility extending enum<private, link_shared, public>;
 
+  scalar type OAuthProvider extending enum<google>;
+
   scalar type DraftOrigin extending enum<vision, agent, gedcom, manual>;
 
   scalar type DraftStatus extending enum<

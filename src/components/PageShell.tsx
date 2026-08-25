@@ -6,7 +6,14 @@ import { SiteHeader } from '@/components/SiteHeader';
  * Marketing and legal page frame. The root viewport still does not scroll — this `<main>` is
  * the single scroll container, matching the discipline `AppShell` enforces for the app itself.
  */
-export function PageShell({ children }: { readonly children: ReactNode }) {
+export function PageShell({
+  children,
+  signedIn = false,
+}: {
+  readonly children: ReactNode;
+  /** Threaded through to the header so it can offer the right primary action. */
+  readonly signedIn?: boolean;
+}) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <main
@@ -15,7 +22,7 @@ export function PageShell({ children }: { readonly children: ReactNode }) {
         data-surface="marketing"
         className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
       >
-        <SiteHeader />
+        <SiteHeader signedIn={signedIn} />
         {children}
         <SiteFooter />
       </main>
@@ -24,6 +31,7 @@ export function PageShell({ children }: { readonly children: ReactNode }) {
 }
 
 interface LegalPageProps {
+  readonly signedIn?: boolean;
   readonly title: string;
   readonly updated: string;
   readonly summary: string;
@@ -34,9 +42,9 @@ interface LegalPageProps {
  * Legal pages get a plain-language summary above the document. A policy nobody reads protects
  * nobody, and this product asks people to upload other people's birthdates.
  */
-export function LegalPage({ title, updated, summary, children }: LegalPageProps) {
+export function LegalPage({ signedIn, title, updated, summary, children }: LegalPageProps) {
   return (
-    <PageShell>
+    <PageShell signedIn={signedIn}>
       <article className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6 sm:py-14">
         <header className="mb-8">
           <h1 className="text-balance font-heading font-semibold text-3xl tracking-tight sm:text-4xl">

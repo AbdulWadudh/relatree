@@ -1,4 +1,4 @@
-import { type MotionValue, useMotionValue, useMotionValueEvent } from 'motion/react';
+import { type MotionValue, useMotionValue } from 'motion/react';
 import { type RefObject, useEffect, useState } from 'react';
 import { subscribe } from '../utils/scroll-driver';
 
@@ -59,22 +59,6 @@ export function useMotionEnabled(): boolean {
   }, []);
 
   return enabled;
-}
-
-/**
- * Tells the page which growth stage to show while this act occupies the viewport.
- *
- * Silent at rest, which is deliberate: with no scroll subscription the page keeps whatever
- * stage it started on, and that starting stage is the complete tree.
- */
-export function useStageReport(
-  span: MotionValue<number>,
-  stage: number,
-  onStage: (stage: number) => void,
-): void {
-  useMotionValueEvent(span, 'change', (value) => {
-    if (value > 0.4 && value < 0.96) onStage(stage);
-  });
 }
 
 export { prefersReducedMotion };

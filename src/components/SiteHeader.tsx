@@ -12,7 +12,16 @@ import ScrollProgress from '@/islands/landing/ScrollProgress';
  * along its bottom edge. That is the one concession to the scroll experience; everything
  * else here stays static.
  */
-export function SiteHeader() {
+interface SiteHeaderProps {
+  /**
+   * Whether the visitor has a session. Passed down from the route rather than read here: a
+   * presentational component has no access to the request, and this must be decided on the
+   * server so the correct action is in the HTML rather than swapped in after hydration.
+   */
+  readonly signedIn?: boolean;
+}
+
+export function SiteHeader({ signedIn = false }: SiteHeaderProps) {
   // The notch inset lives on the header, not on the bar. Putting it in the bar's own padding
   // made the top 0 and the bottom 8px on every device without a notch, so nothing was ever
   // vertically centred. The bar keeps a plain balanced `py-2`.
@@ -42,12 +51,20 @@ export function SiteHeader() {
             variant="ghost"
             size="sm"
             className={`hidden sm:inline-flex ${QUIET_INTERACTION}`}
-            render={<a href="/status">Status</a>}
+            nativeButton={false}
+            render={<a href="/demo">Demo</a>}
           />
+          {/*
+            One primary action, and which one depends on whether there is anything to open.
+            Offering "Open a tree" to a signed-out visitor sends them to an empty canvas with
+            no way back in, which is how the product managed to have no visible way to sign in
+            at all.
+          */}
           <Button
             size="sm"
             className={CTA_INTERACTION}
-            render={<a href="/t/demo">Open a tree</a>}
+            nativeButton={false}
+            render={signedIn ? <a href="/trees">Open a tree</a> : <a href="/signin">Sign In</a>}
           />
         </nav>
       </div>

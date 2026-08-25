@@ -2,7 +2,7 @@ import { type MotionValue, motion, useTransform } from 'motion/react';
 import { memo, useRef } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useActProgress, useMotionEnabled, useStageReport } from '../hooks/use-act-progress';
+import { useActProgress, useMotionEnabled } from '../hooks/use-act-progress';
 import { Reveal } from '../Reveal';
 import { CTA_INTERACTION, QUIET_INTERACTION } from '../utils/motion-tokens';
 
@@ -46,20 +46,20 @@ function HeroLine({ progress, index, enabled, children }: HeroLineProps) {
   );
 }
 
+interface ActOpenProps {
+  readonly signedIn: boolean;
+}
+
 /**
  * Act 1 — one person. Device: differential parallax inside a pinned frame.
  *
  * Lead-anchored rather than centred, and it commits to the whole argument on the first
  * screen instead of teasing it. Loud by conviction, not by decoration.
  */
-interface ActOpenProps {
-  readonly onStage: (stage: number) => void;
-}
 
-function ActOpenImpl({ onStage }: ActOpenProps) {
+function ActOpenImpl({ signedIn }: ActOpenProps) {
   const section = useRef<HTMLElement>(null);
   const { span } = useActProgress(section);
-  useStageReport(span, 0, onStage);
   const motionOn = useMotionEnabled();
   const supportY = useTransform(span, [0, 1], [0, -26]);
 
@@ -67,7 +67,7 @@ function ActOpenImpl({ onStage }: ActOpenProps) {
   return (
     <section ref={section} className="relative z-10 h-[115dvh]" aria-labelledby="act-open">
       <div className="sticky top-0 flex min-h-[100dvh] items-center">
-        <div className="mx-auto w-full max-w-5xl px-4 py-16 sm:px-6">
+        <div className="relative mx-auto w-full max-w-5xl px-4 py-16 sm:px-6">
           <Reveal index={0}>
             <Badge variant="secondary">Building in the open &middot; Phase 1</Badge>
           </Reveal>
@@ -95,13 +95,16 @@ function ActOpenImpl({ onStage }: ActOpenProps) {
               <Button
                 size="lg"
                 className={CTA_INTERACTION}
-                render={<a href="/t/demo">Open a tree</a>}
+                render={
+                  signedIn ? <a href="/trees">Open a tree</a> : <a href="/signin">Sign In</a>
+                }
               />
               <Button
                 size="lg"
                 variant="outline"
                 className={QUIET_INTERACTION}
-                render={<a href="/privacy">How we handle your data</a>}
+                nativeButton={false}
+                render={<a href="/demo">Try the demo</a>}
               />
             </Reveal>
           </motion.div>

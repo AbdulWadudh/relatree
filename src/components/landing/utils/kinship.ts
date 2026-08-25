@@ -1,4 +1,11 @@
-import { PARENT_EDGES, PEOPLE, type Person, personById, SPOUSE_EDGES } from './family-data';
+import type { Person } from './family-data';
+import {
+  type Adjacency,
+  DEMO_ADJACENCY,
+  type Step,
+  shortestRoute,
+  stepsFor,
+} from './family-graph';
 import {
   bySex,
   CHILD,
@@ -29,112 +36,6 @@ export interface Kinship {
   readonly path: readonly string[];
   /** Person ids along that chain, so the diagram can light the exact route. */
   readonly via: readonly string[];
-}
-
-type StepKind = 'parent' | 'child' | 'sibling' | 'spouse';
-
-type Adjacency = ReadonlyMap<string, readonly string[]>;
-
-function index(pairs: readonly (readonly [string, string])[]): Adjacency {
-  const out = new Map<string, string[]>();
-  for (const [from, to] of pairs) {
-    const existing = out.get(from);
-    if (existing === undefined) out.set(from, [to]);
-    else existing.push(to);
-  }
-  return out;
-}
-
-const PARENTS = index(PARENT_EDGES.map((edge) => [edge.child, edge.parent] as const));
-const CHILDREN = index(PARENT_EDGES.map((edge) => [edge.parent, edge.child] as const));
-const SPOUSES = index(SPOUSE_EDGES.flatMap(([a, b]) => [[a, b] as const, [b, a] as const]));
-
-/** Siblings are derived, never stored: two people sharing at least one parent. */
-const SIBLINGS: Adjacency = (() => {
-  const out = new Map<string, readonly string[]>();
-  for (const person of PEOPLE) {
-    const mine = PARENTS.get(person.id) ?? [];
-    const found = PEOPLE.filter(
-      (other) =>
-        other.id !== person.id &&
-        (PARENTS.get(other.id) ?? []).some((parent) => mine.includes(parent)),
-    ).map((other) => other.id);
-    if (found.length > 0) out.set(person.id, found);
-  }
-  return out;
-})();
-
-function neighbours(id: string): readonly string[] {
-  return [
-    ...(PARENTS.get(id) ?? []),
-    ...(SIBLINGS.get(id) ?? []),
-    ...(CHILDREN.get(id) ?? []),
-    ...(SPOUSES.get(id) ?? []),
-  ];
-}
-
-function stepKind(from: string, to: string): StepKind | undefined {
-  if ((PARENTS.get(from) ?? []).includes(to)) return 'parent';
-  if ((CHILDREN.get(from) ?? []).includes(to)) return 'child';
-  if ((SIBLINGS.get(from) ?? []).includes(to)) return 'sibling';
-  if ((SPOUSES.get(from) ?? []).includes(to)) return 'spouse';
-  return undefined;
-}
-
-function shortestRoute(focus: string, target: string): readonly string[] | null {
-  if (focus === target) return [focus];
-  const cameFrom = new Map<string, string>([[focus, focus]]);
-  let frontier: readonly string[] = [focus];
-  while (frontier.length > 0) {
-    const next: string[] = [];
-    for (const current of frontier) {
-      for (const neighbour of neighbours(current)) {
-        if (cameFrom.has(neighbour)) continue;
-        cameFrom.set(neighbour, current);
-        if (neighbour === target) return unwind(cameFrom, focus, target);
-        next.push(neighbour);
-      }
-    }
-    frontier = next;
-  }
-  return null;
-}
-
-function unwind(
-  cameFrom: ReadonlyMap<string, string>,
-  focus: string,
-  target: string,
-): readonly string[] | null {
-  const route = [target];
-  let cursor = target;
-  while (cursor !== focus) {
-    const previous = cameFrom.get(cursor);
-    if (previous === undefined) return null;
-    route.unshift(previous);
-    cursor = previous;
-  }
-  return route;
-}
-
-interface Step {
-  readonly kind: StepKind;
-  readonly person: Person;
-  readonly from: Person;
-}
-
-function stepsFor(route: readonly string[]): readonly Step[] | null {
-  const steps: Step[] = [];
-  for (let i = 1; i < route.length; i += 1) {
-    const fromId = route[i - 1];
-    const toId = route[i];
-    if (fromId === undefined || toId === undefined) return null;
-    const kind = stepKind(fromId, toId);
-    const person = personById(toId);
-    const from = personById(fromId);
-    if (kind === undefined || person === undefined || from === undefined) return null;
-    steps.push({ kind, person, from });
-  }
-  return steps;
 }
 
 /** Which aunt or uncle a route passes through. Decides the cousin term and the in-law term. */
@@ -295,10 +196,14 @@ function hopLabel(step: Step, self: Person): string {
  * The same pair of people produces a different answer for every focus, which is the entire
  * point of the product.
  */
-export function kinship(focus: string, targetId: string): Kinship {
-  const target = personById(targetId);
-  const self = personById(focus);
-  const route = shortestRoute(focus, targetId);
+export function kinship(
+  focus: string,
+  targetId: string,
+  adjacency: Adjacency = DEMO_ADJACENCY,
+): Kinship {
+  const target = adjacency.byId.get(targetId);
+  const self = adjacency.byId.get(focus);
+  const route = shortestRoute(adjacency, focus, targetId);
   const via = route ?? [focus];
 
   if (target === undefined || self === undefined) {
@@ -310,13 +215,12 @@ export function kinship(focus: string, targetId: string): Kinship {
     return { label: SELF.term, gloss: SELF.gloss, path: [head], via };
   }
 
-  const steps = route === null ? null : stepsFor(route);
-  const path = steps === null ? [] : [head, ...steps.map((step) => hopLabel(step, self))];
-
+  const steps = route === null ? null : stepsFor(adjacency, route);
   if (steps === null) {
     return { label: NO_LINK.term, gloss: NO_LINK.gloss, path: [], via };
   }
 
+  const path = [head, ...steps.map((step) => hopLabel(step, self))];
   const found = termForSteps(steps, self);
   if (found !== undefined) return { label: found.term, gloss: found.gloss, path, via };
 

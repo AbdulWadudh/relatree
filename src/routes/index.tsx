@@ -8,9 +8,10 @@ import LandingExperience from '@/islands/landing/LandingExperience';
  * server-rendered, so this page is complete before any JavaScript arrives.
  */
 export default createRoute((c) => {
+  const signedIn = c.get('user') !== null;
   return c.render(
-    <PageShell>
-      <LandingExperience />
+    <PageShell signedIn={signedIn}>
+      <LandingExperience signedIn={signedIn} />
     </PageShell>,
     { title: 'Home' },
   );

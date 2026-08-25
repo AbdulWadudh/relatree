@@ -8,4 +8,14 @@ declare module '@hono/react-renderer' {
   }
 }
 
+/**
+ * The session resolved by `routes/_middleware.ts`. Present on every request, `null` when the
+ * visitor is anonymous — never absent, so a handler cannot forget to check it.
+ */
+declare module 'hono' {
+  interface ContextVariableMap {
+    user: import('@/lib/auth/types').SessionUser | null;
+  }
+}
+
 export {};

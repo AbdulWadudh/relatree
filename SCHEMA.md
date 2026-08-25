@@ -16,6 +16,7 @@ files in the same commit, then run `edgedb migration create`.
 | --- | --- |
 | `User` | account, credentials, profile |
 | `Session` | opaque server-side session, hashed token |
+| `OAuthIdentity` | provider account link (Google `sub` → `User`); privileged |
 | `Tree` | a family graph and its visibility |
 | `TreeMembership` | user ↔ tree, with role and optional self-anchor |
 | `Invite` | viral share link: hashed token, granted role, anchor |
@@ -86,6 +87,7 @@ Enforced by the database:
 - `User.email`, `Tree.slug`, `Session.token_hash`, `Invite.token_hash`,
   `MediaAsset.storage_key` — `exclusive`.
 - `TreeMembership` — `exclusive on ((.user, .tree))`: one membership row per user per tree.
+- `OAuthIdentity` — `exclusive on ((.provider, .subject))`: one account per provider subject.
 - `Person` / `Relationship` / `Event` — `exclusive on ((.tree, .gedcom_xref))`: xrefs are
   unique within a tree and absent xrefs are unconstrained.
 - `Person` — a person is not their own parent.
@@ -130,13 +132,13 @@ global current_user := assert_single((select User filter .id = global current_us
 
 ### 6.2 Privileged types
 
-`User`, `Session`, and `Invite` carry **no access policies**. Each one participates in
+`User`, `Session`, `OAuthIdentity`, and `Invite` carry **no access policies**. Each one participates in
 *establishing* identity or authorization, so a policy on them would depend on the very
-identity the query is trying to resolve — session lookup and invite redemption both run
-before a `current_user` exists.
+identity the query is trying to resolve — session lookup, OAuth callback, and invite
+redemption all run before a `current_user` exists.
 
 They are compensated for in code, not in the schema: only `lib/auth/*` may construct the
-globals-free client, and only `lib/auth/*` may query these three types. That is an invariant
+globals-free client, and only `lib/auth/*` may query these four types. That is an invariant
 worth guarding in review, because nothing in the database will catch its violation.
 
 ### 6.3 Policy shape for everything else
@@ -213,6 +215,8 @@ module default {
 
   scalar type TreeVisibility extending enum<private, link_shared, public>;
 
+  scalar type OAuthProvider extending enum<google>;
+
   scalar type DraftOrigin extending enum<vision, agent, gedcom, manual>;
 
   scalar type DraftStatus extending enum<
@@ -252,7 +256,9 @@ module default {
       constraint min_len_value(3);
       constraint max_len_value(320);
     }
-    required password_hash: str;
+    # Optional: a Google-only account has no password. Every sign-in path must therefore
+    # check that a hash exists before comparing one. See lib/auth/password.ts.
+    password_hash: str;
     required display_name: str {
       constraint max_len_value(120);
     }
@@ -263,6 +269,7 @@ module default {
 
     multi memberships := .<user[is TreeMembership];
     multi trees := .<user[is TreeMembership].tree;
+    multi identities := .<user[is OAuthIdentity];
   }
 
   # Privileged: no access policies. Resolved before an identity exists.
@@ -278,6 +285,22 @@ module default {
     user_agent: str;
 
     index on (.expires_at);
+  }
+
+  # Privileged: no access policies. Like Session, this type is read *before* an identity
+  # exists — it is how the identity is established — so a policy on it would depend on the
+  # very global the query is trying to resolve. Only lib/auth may query it. SCHEMA.md §6.2.
+  type OAuthIdentity extending Timestamped {
+    required provider: OAuthProvider;
+    # The provider's stable subject id, never the email: Google addresses can be reassigned
+    # within a Workspace domain, `sub` cannot.
+    required subject: str;
+    required user: User { on target delete delete source; }
+    # The address the provider asserted at link time, kept for audit. Not authoritative.
+    email: str;
+    last_login_at: datetime;
+
+    constraint exclusive on ((.provider, .subject));
   }
 
   type Tree extending Timestamped {
@@ -393,13 +416,22 @@ module default {
       required parentage: ParentageKind { default := ParentageKind.biological; }
       note: str;
 
+      # Deleting a person removes them from their children's parent set rather than blocking
+      # the delete. Without this the link defaults to `restrict`, and because deleting a Tree
+      # cascades to its people, a tree containing any parentage edge at all became
+      # undeletable — proven by a failing delete, not by reading. See SCHEMA.md §8.
+      on target delete allow;
+
       # NOT ENFORCED HERE. "A person cannot be their own parent" is unexpressible as a
       # constraint in Gel 7: on the type it needs `__subject__ in __subject__.parents` and
       # `in` is a SET OF operator; on the link it needs `__source__`, which constraints
       # reject. It is enforced in `lib/db/mutations/guards.ts` instead. See SCHEMA.md §9.
     }
 
-    display_name := .given_name ++ (' ' ++ .family_name ?? '');
+    # The inner parentheses are load-bearing: `??` binds tighter than `++`, so the obvious
+    # `' ' ++ .family_name ?? ''` reads as `' ' ++ (.family_name ?? '')` and appends a
+    # trailing space to every person who has no family name.
+    display_name := .given_name ++ ((' ' ++ .family_name) ?? '');
     is_living := not .is_deceased;
 
     multi children := .<parents[is Person];
@@ -654,7 +686,7 @@ module default {
 | --- | --- |
 | `User` | cascades to their sessions, memberships, conversations, media, and owned trees |
 | `Tree` | cascades to every person, relationship, event, membership, draft, and invite in it |
-| `Person` | cascades to their events; unions lose a partner and are pruned by the mutation layer when fewer than two remain; `anchor`, `photo`, `match_candidate`, and `focal_person` references clear to empty |
+| `Person` | cascades to their events; children lose them from `parents`; unions lose a partner and are pruned by the mutation layer when fewer than two remain; `anchor`, `photo`, `match_candidate`, and `focal_person` references clear to empty |
 | `MediaAsset` | referencing avatars and photos clear to empty; the object-storage object is deleted by a sweep job keyed on `storage_key` |
 | `DraftTree` | cascades to its draft persons and relationships |
 

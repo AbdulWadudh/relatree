@@ -36,13 +36,22 @@ module default {
       required parentage: ParentageKind { default := ParentageKind.biological; }
       note: str;
 
+      # Deleting a person removes them from their children's parent set rather than blocking
+      # the delete. Without this the link defaults to `restrict`, and because deleting a Tree
+      # cascades to its people, a tree containing any parentage edge at all became
+      # undeletable — proven by a failing delete, not by reading. See SCHEMA.md §8.
+      on target delete allow;
+
       # NOT ENFORCED HERE. "A person cannot be their own parent" is unexpressible as a
       # constraint in Gel 7: on the type it needs `__subject__ in __subject__.parents` and
       # `in` is a SET OF operator; on the link it needs `__source__`, which constraints
       # reject. It is enforced in `lib/db/mutations/guards.ts` instead. See SCHEMA.md §9.
     }
 
-    display_name := .given_name ++ (' ' ++ .family_name ?? '');
+    # The inner parentheses are load-bearing: `??` binds tighter than `++`, so the obvious
+    # `' ' ++ .family_name ?? ''` reads as `' ' ++ (.family_name ?? '')` and appends a
+    # trailing space to every person who has no family name.
+    display_name := .given_name ++ ((' ' ++ .family_name) ?? '');
     is_living := not .is_deceased;
 
     multi children := .<parents[is Person];

@@ -8,16 +8,14 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { memo, useRef } from 'react';
-import { useActProgress, useStageReport } from '../hooks/use-act-progress';
 import { PersonName } from '../PersonName';
 import { Reveal, RevealItem } from '../Reveal';
 import { SpotlightCard } from '../SpotlightCard';
 import { kinship } from '../utils/kinship';
+import { ACT_COLUMN_WIDE, ACT_SECTION } from '../utils/layout';
 
 interface ActQuestionProps {
   readonly focusId: string;
-  readonly onHighlight: (id: string | null) => void;
-  readonly onStage: (stage: number) => void;
 }
 
 interface Capability {
@@ -68,19 +66,13 @@ const CAPABILITIES: readonly Capability[] = [
  * scrolling page either moves the text while it is being read or hides it behind a gesture.
  * The records stack on a phone, pair up at `sm`, and sit three across from `md`.
  */
-function ActQuestionImpl({ focusId, onHighlight, onStage }: ActQuestionProps) {
+function ActQuestionImpl({ focusId }: ActQuestionProps) {
   const section = useRef<HTMLElement>(null);
-  const { span } = useActProgress(section);
-  useStageReport(span, 3, onStage);
   const answer = kinship('you', 'kabir');
 
   return (
-    <section
-      ref={section}
-      className="relative z-10 border-border/60 border-t bg-background/80 sm:backdrop-blur-[2px]"
-      aria-labelledby="act-question"
-    >
-      <div className="mx-auto w-full max-w-5xl px-4 py-20 sm:px-6 sm:py-28">
+    <section ref={section} className={ACT_SECTION} aria-labelledby="act-question">
+      <div className={ACT_COLUMN_WIDE}>
         <Reveal index={0}>
           <h2
             id="act-question"
@@ -92,8 +84,7 @@ function ActQuestionImpl({ focusId, onHighlight, onStage }: ActQuestionProps) {
 
         <Reveal index={1} className="mt-6 max-w-2xl">
           <p className="font-heading text-lg leading-snug sm:text-xl">
-            &ldquo;How is <PersonName id="kabir" focusId={focusId} onHighlight={onHighlight} />{' '}
-            related to me?&rdquo;
+            &ldquo;How is <PersonName id="kabir" focusId={focusId} /> related to me?&rdquo;
           </p>
           <p className="mt-3 font-heading font-semibold text-lg text-primary">{answer.label}</p>
           <p className="text-muted-foreground text-sm">{answer.gloss}.</p>
@@ -106,8 +97,7 @@ function ActQuestionImpl({ focusId, onHighlight, onStage }: ActQuestionProps) {
             ))}
           </ol>
           <p className="mt-5 text-muted-foreground text-sm leading-relaxed">
-            Ask about <PersonName id="vikram" focusId={focusId} onHighlight={onHighlight} /> and
-            the answer is{' '}
+            Ask about <PersonName id="vikram" focusId={focusId} /> and the answer is{' '}
             <span className="text-foreground">{kinship('you', 'vikram').label}</span>, not
             Chacha. He is your father&rsquo;s elder brother, and the word turns on the order
             they were born in. Relatree keeps the distinctions your family already makes rather
@@ -120,7 +110,7 @@ function ActQuestionImpl({ focusId, onHighlight, onStage }: ActQuestionProps) {
           vertically scrolling page fights the reader's thumb and hides content behind a
           gesture nobody is looking for: on a phone the records simply stack.
         */}
-        <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 md:gap-5">
+        <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-5">
           {CAPABILITIES.map((capability, index) => (
             <RevealItem key={capability.title} index={index} className="h-full">
               <SpotlightCard className="h-full rounded-lg border border-border bg-card p-5">

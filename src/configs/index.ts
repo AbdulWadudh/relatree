@@ -54,6 +54,10 @@ const EnvSchema = z.object({
   SESSION_TTL_DAYS: count.default(30),
   SESSION_COOKIE_SECURE: z.stringbool().optional(),
 
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_REDIRECT_URI: z.url().optional(),
+
   /** 32 bytes of hex. Seals user-supplied provider keys — see lib/vault/seal.ts. */
   VAULT_KEY: z
     .string()
@@ -153,6 +157,19 @@ export const config = {
     cookieDomain: env.SESSION_COOKIE_DOMAIN,
     ttlSeconds: env.SESSION_TTL_DAYS * 86_400,
     secure: env.SESSION_COOKIE_SECURE ?? isProduction,
+  },
+
+  oauth: {
+    google: {
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+      redirectUri: env.GOOGLE_REDIRECT_URI ?? `${env.APP_BASE_URL}/api/v1/auth/google/callback`,
+      configured: env.GOOGLE_CLIENT_ID !== undefined && env.GOOGLE_CLIENT_SECRET !== undefined,
+      authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+      tokenUrl: 'https://oauth2.googleapis.com/token',
+      userInfoUrl: 'https://openidconnect.googleapis.com/v1/userinfo',
+      scope: 'openid email profile',
+    },
   },
 
   vault: {

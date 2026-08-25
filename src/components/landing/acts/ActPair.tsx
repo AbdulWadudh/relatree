@@ -1,16 +1,15 @@
 import { motion, useTransform } from 'motion/react';
 import { memo, useRef } from 'react';
-import { useActProgress, useStageReport } from '../hooks/use-act-progress';
+import { useActProgress } from '../hooks/use-act-progress';
 import { PersonName } from '../PersonName';
 import { Reveal } from '../Reveal';
 import { personById } from '../utils/family-data';
 import { kinship } from '../utils/kinship';
+import { ACT_COLUMN, ACT_SECTION } from '../utils/layout';
 import { window01 } from '../utils/scroll-math';
 
 interface ActPairProps {
   readonly focusId: string;
-  readonly onHighlight: (id: string | null) => void;
-  readonly onStage: (stage: number) => void;
 }
 
 /** Both readings are computed, not written. Changing the data changes the copy. */
@@ -25,20 +24,15 @@ const READINGS = [
  * Both readings are on screen the whole time; only the reading head moves. That keeps the
  * act complete at rest, which is what a reduced-motion visitor gets.
  */
-function ActPairImpl({ focusId, onHighlight, onStage }: ActPairProps) {
+function ActPairImpl({ focusId }: ActPairProps) {
   const section = useRef<HTMLElement>(null);
   const { span } = useActProgress(section);
-  useStageReport(span, 1, onStage);
   const head = useTransform(span, (value) => window01(value, 0.45, 0.72) * 100);
   const headY = useTransform(head, (value) => `${value}%`);
 
   return (
-    <section
-      ref={section}
-      className="relative z-10 border-border/60 border-t bg-background/80 sm:backdrop-blur-[2px]"
-      aria-labelledby="act-pair"
-    >
-      <div className="mx-auto w-full max-w-3xl px-4 py-20 sm:px-6 sm:py-28">
+    <section ref={section} className={ACT_SECTION} aria-labelledby="act-pair">
+      <div className={ACT_COLUMN}>
         <Reveal index={0}>
           <h2
             id="act-pair"
@@ -50,9 +44,9 @@ function ActPairImpl({ focusId, onHighlight, onStage }: ActPairProps) {
 
         <Reveal index={1}>
           <p className="mt-4 max-w-xl text-pretty text-muted-foreground leading-relaxed">
-            <PersonName id="meera" focusId={focusId} onHighlight={onHighlight} /> is your
-            mother. You are her child. One edge, two truths, and every chart you have ever seen
-            picks one of them and freezes it.
+            <PersonName id="meera" focusId={focusId} /> is your mother. You are her child. One
+            edge, two truths, and every chart you have ever seen picks one of them and freezes
+            it.
           </p>
         </Reveal>
 

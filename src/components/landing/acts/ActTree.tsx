@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useMotionValueEvent } from 'motion/react';
 import { memo, useRef } from 'react';
-import { useActProgress, useStageReport } from '../hooks/use-act-progress';
+import { useActProgress } from '../hooks/use-act-progress';
 import { Reveal } from '../Reveal';
 import { PEOPLE, personById } from '../utils/family-data';
 import { kinship } from '../utils/kinship';
@@ -9,9 +9,7 @@ import { EASE_OUT, ENTER_SECONDS, EXIT_SECONDS, STAGGER_SECONDS } from '../utils
 interface ActTreeProps {
   readonly focusId: string;
   readonly onFocusChange: (id: string) => void;
-  readonly onStage: (stage: number) => void;
   /** True while this act owns the screen, so the graph behind it can come forward. */
-  readonly onPeak: (active: boolean) => void;
 }
 
 /** The two vantage points the act travels between. Both are real people in the graph. */
@@ -25,10 +23,9 @@ const VANTAGES = ['you', 'priya'] as const;
  * only control a reduced-motion visitor needs: with no scroll subscription attached, the
  * focus rests on you and the whole table is already legible.
  */
-function ActTreeImpl({ focusId, onFocusChange, onStage, onPeak }: ActTreeProps) {
+function ActTreeImpl({ focusId, onFocusChange }: ActTreeProps) {
   const section = useRef<HTMLElement>(null);
   const { span, pin } = useActProgress(section);
-  useStageReport(span, 3, onStage);
 
   /*
    * The focus shift belongs to this act and must not outlive it. Left alone, scrolling past
@@ -41,7 +38,6 @@ function ActTreeImpl({ focusId, onFocusChange, onStage, onPeak }: ActTreeProps) 
   });
 
   useMotionValueEvent(span, 'change', (value) => {
-    onPeak(value > 0.3 && value < 0.86);
     if (value > 0.92) onFocusChange('you');
   });
 
@@ -66,7 +62,7 @@ function ActTreeImpl({ focusId, onFocusChange, onStage, onPeak }: ActTreeProps) 
           A scrim only under the type, never across the whole frame: the graph comes forward
           for this act, and the table has to stay readable on top of it.
         */}
-        <div className="mx-auto w-full max-w-5xl rounded-2xl bg-background/85 p-4 backdrop-blur-sm sm:p-8">
+        <div className="mx-auto w-full max-w-5xl rounded-2xl p-4 sm:p-8">
           <Reveal index={0}>
             <h2
               id="act-tree"

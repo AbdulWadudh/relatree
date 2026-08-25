@@ -5,8 +5,10 @@ import { config } from '@/configs';
 const UPDATED = '25 August 2026';
 
 export default createRoute((c) => {
+  const signedIn = c.get('user') !== null;
   return c.render(
     <LegalPage
+      signedIn={signedIn}
       title="Privacy"
       updated={UPDATED}
       summary="A family tree is mostly other people's personal data. We keep living people out of anything public by default, we do not sell anything, and you can export or delete your tree at any time."

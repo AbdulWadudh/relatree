@@ -126,6 +126,32 @@ as the review gate. Record in the changelog that the audit ran.
 6. **Motion.dev animates `transform` and `opacity` only.** Never animate layout-triggering
    properties.
 
+## Component primitives — reach for these before hand-rolling
+
+The registry is `--preset b6WyDtdWcs` on the Base UI style (`base-luma`, `rtl: true`). If a
+primitive below covers the behaviour, use it; a bespoke reimplementation of one is a
+review-blocking error, because the primitive already carries the focus management, keyboard
+handling, portalling and RTL side-logic that a hand-rolled version silently drops.
+
+| Need | Primitive | Notes |
+| --- | --- | --- |
+| Split or adjustable layout regions | **`Resizable`** (`ResizablePanelGroup` / `ResizablePanel` / `ResizableHandle`) | The layout primitive for any two-or-more region surface — canvas + inspector, list + detail. Do not hand-roll a drag-to-resize splitter. |
+| Any scrolling section | **`ScrollArea`** | Every designated scroll region uses it, not a bare `overflow-y-auto`. Its viewport carries inline `overflow: scroll`, so an SSR page still scrolls with JavaScript disabled and only the custom scrollbar waits for hydration. |
+| Contextual detail on hover or focus | **`HoverCard`** | Pointer devices only by design. Anything a phone must also reach needs a second, tap-reachable surface — see `PersonName` + `KinshipReadout`. |
+| Transient confirmation of something that happened | **`Toaster`** (sonner) via the `Flash` island | Mounted once. Server handlers redirect with a `flash` code from `lib/flash.ts`; the island raises the toast and strips the parameter. |
+
+**`useId` is unsafe inside an island.** HonoX hydrates every island as its own React root, so
+the server's `useId` counter and the client's do not agree and React reports a hydration
+mismatch it will not patch up. The consequence is not cosmetic: a mismatched id silently breaks
+whatever it was linking — `htmlFor` to its input, `aria-describedby` to its description. Use a
+stable literal id, or derive one from data you already have. Registry components that call
+`useId` internally need an explicit `id` passed in.
+
+**Toasts never carry form validation.** A toast is transient, takes no focus, and is not bound
+to a field. A rejected form renders inline field errors plus a focusable `role="alert"` summary
+server-side; toasts are for writes that succeeded. Flash codes are a closed set in
+`lib/flash.ts` — never interpolate a message out of the query string.
+
 ## Layout rules
 
 1. **All source lives under `src/`** — `src/app`, `src/lib`, `src/configs`. Root holds only

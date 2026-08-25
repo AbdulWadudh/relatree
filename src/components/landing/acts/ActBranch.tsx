@@ -1,15 +1,13 @@
 import { memo, useRef } from 'react';
 import { Badge } from '@/components/ui/badge';
-import { useActProgress, useStageReport } from '../hooks/use-act-progress';
 import { PersonName } from '../PersonName';
 import { Reveal, SettleIn } from '../Reveal';
 import { isLiving, personById } from '../utils/family-data';
 import { kinship } from '../utils/kinship';
+import { ACT_COLUMN, ACT_SECTION } from '../utils/layout';
 
 interface ActBranchProps {
   readonly focusId: string;
-  readonly onHighlight: (id: string | null) => void;
-  readonly onStage: (stage: number) => void;
 }
 
 const BRANCH = ['you', 'rohan', 'meera', 'arun', 'kamla', 'hari'] as const;
@@ -21,18 +19,12 @@ const BRANCH = ['you', 'rohan', 'meera', 'arun', 'kamla', 'hari'] as const;
  * silence before the peak, so it gets no choreography beyond a staggered arrival: every
  * person is a record with the same fields in the same order, never a bubble.
  */
-function ActBranchImpl({ focusId, onHighlight, onStage }: ActBranchProps) {
+function ActBranchImpl({ focusId }: ActBranchProps) {
   const section = useRef<HTMLElement>(null);
-  const { span } = useActProgress(section);
-  useStageReport(span, 2, onStage);
 
   return (
-    <section
-      ref={section}
-      className="relative z-10 border-border/60 border-t bg-background/80 sm:backdrop-blur-[2px]"
-      aria-labelledby="act-branch"
-    >
-      <div className="mx-auto w-full max-w-3xl px-4 py-20 sm:px-6 sm:py-28">
+    <section ref={section} className={ACT_SECTION} aria-labelledby="act-branch">
+      <div className={ACT_COLUMN}>
         <Reveal index={0}>
           <h2
             id="act-branch"
@@ -41,9 +33,9 @@ function ActBranchImpl({ focusId, onHighlight, onStage }: ActBranchProps) {
             A branch, with its paperwork
           </h2>
           <p className="mt-4 max-w-xl text-pretty text-muted-foreground leading-relaxed">
-            Add <PersonName id="meera" focusId={focusId} onHighlight={onHighlight} /> and her
-            parents arrive with her. Each person is a record rather than a bubble: a name, a
-            year, a place, and whether they are still living.
+            Add <PersonName id="meera" focusId={focusId} /> and her parents arrive with her.
+            Each person is a record rather than a bubble: a name, a year, a place, and whether
+            they are still living.
           </p>
         </Reveal>
 

@@ -5,8 +5,10 @@ import { config } from '@/configs';
 const UPDATED = '25 August 2026';
 
 export default createRoute((c) => {
+  const signedIn = c.get('user') !== null;
   return c.render(
     <LegalPage
+      signedIn={signedIn}
       title="Terms of service"
       updated={UPDATED}
       summary="Use it for real family history, not for surveillance or harassment. You keep ownership of what you add. The service is early and provided as-is."

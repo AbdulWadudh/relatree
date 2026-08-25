@@ -137,11 +137,30 @@
  * Warm charcoal rather than neutral black. The brief asked for archival warmth, and a pure
  * grey ground reads clinical next to the emerald.
  */
-[data-surface='marketing'] {
-  color-scheme: dark;
-  background-color: var(--background);
-  color: var(--foreground);
+/*
+ * Two selectors, deliberately.
+ *
+ * `[data-surface]` is the page surface: it declares the tokens *and* paints itself with them.
+ * `[data-surface-tokens]` declares the tokens and paints nothing, which is what a portalled
+ * popup needs — a popup rendered under `<body>` escapes the surface subtree and would otherwise
+ * fall back to the light `:root` palette, but giving its positioner the painting variant put an
+ * opaque rectangle behind a rounded card and showed as black corners.
+ */
+/*
+ * HonoX wraps every hydrated island in a `<honox-island>` custom element. An unknown element
+ * is `display: inline` by default, which silently breaks any layout the island sits inside:
+ * vertical margins do not apply to inline boxes, so a `space-y-*` stack loses the gap above
+ * an island, and a flex or grid parent sees the wrapper rather than the component.
+ *
+ * `display: contents` removes the wrapper from layout entirely, so the island's own root
+ * participates in the parent's layout exactly as a plain component would.
+ */
+honox-island {
+  display: contents;
+}
 
+[data-surface='marketing'],
+[data-surface-tokens='marketing'] {
   --background: oklch(0.155 0.008 75);
   --foreground: oklch(0.962 0.006 85);
   --card: oklch(0.198 0.009 72);
@@ -182,6 +201,12 @@
     transparent 38%,
     color-mix(in oklch, var(--background) 78%, transparent) 100%
   );
+}
+
+[data-surface='marketing'] {
+  color-scheme: dark;
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 /*

@@ -7,7 +7,9 @@ module default {
       constraint min_len_value(3);
       constraint max_len_value(320);
     }
-    required password_hash: str;
+    # Optional: a Google-only account has no password. Every sign-in path must therefore
+    # check that a hash exists before comparing one. See lib/auth/password.ts.
+    password_hash: str;
     required display_name: str {
       constraint max_len_value(120);
     }
@@ -18,6 +20,7 @@ module default {
 
     multi memberships := .<user[is TreeMembership];
     multi trees := .<user[is TreeMembership].tree;
+    multi identities := .<user[is OAuthIdentity];
   }
 
   # Privileged: no access policies. Resolved before an identity exists.
@@ -33,6 +36,22 @@ module default {
     user_agent: str;
 
     index on (.expires_at);
+  }
+
+  # Privileged: no access policies. Like Session, this type is read *before* an identity
+  # exists — it is how the identity is established — so a policy on it would depend on the
+  # very global the query is trying to resolve. Only lib/auth may query it. SCHEMA.md §6.2.
+  type OAuthIdentity extending Timestamped {
+    required provider: OAuthProvider;
+    # The provider's stable subject id, never the email: Google addresses can be reassigned
+    # within a Workspace domain, `sub` cannot.
+    required subject: str;
+    required user: User { on target delete delete source; }
+    # The address the provider asserted at link time, kept for audit. Not authoritative.
+    email: str;
+    last_login_at: datetime;
+
+    constraint exclusive on ((.provider, .subject));
   }
 
   type Tree extending Timestamped {
