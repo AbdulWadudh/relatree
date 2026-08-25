@@ -1,26 +1,16 @@
 /**
  * The demo family behind the landing page.
  *
- * This is not the production kinship engine. That belongs in `lib/relations` and does not
- * exist yet; everything here is invented sample data for the marketing surface, kept pure
- * and self-contained so it can be deleted wholesale the day the real engine lands.
+ * Invented sample data for the marketing surface only. The engine that reads it lives in
+ * `lib/relations`, which owns the types below and knows nothing about this file, so this can
+ * be deleted wholesale without touching the engine.
  *
  * Birth years are load-bearing, not decoration: Indian kinship distinguishes an elder
  * father's brother (tau) from a younger one (chacha), and an elder brother (bhaiya) from a
  * younger one, so the terms cannot be derived from the graph shape alone.
  */
 
-export type Sex = 'female' | 'male' | 'unspecified';
-
-export interface Person {
-  readonly id: string;
-  readonly name: string;
-  readonly sex: Sex;
-  readonly born: number;
-  /** Absent means living. Drives the privacy act, which never publishes the living. */
-  readonly died?: number;
-  readonly place: string;
-}
+import type { ParentEdge, Person } from '@/lib/relations';
 
 export const PEOPLE: readonly Person[] = [
   {
@@ -65,11 +55,6 @@ export const PEOPLE: readonly Person[] = [
   { id: 'anita', name: 'Anita', sex: 'female', born: 1982, place: 'Nagpur' },
   { id: 'kabir', name: 'Kabir', sex: 'male', born: 2011, place: 'Pune' },
 ];
-
-export interface ParentEdge {
-  readonly parent: string;
-  readonly child: string;
-}
 
 export const PARENT_EDGES: readonly ParentEdge[] = [
   { parent: 'kamla', child: 'meera' },

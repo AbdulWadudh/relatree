@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { AddPersonForm, type NewPerson } from '@/components/demo/AddPersonForm';
 import { RelationList } from '@/components/demo/RelationList';
-import type { ParentEdge, Person } from '@/components/landing/utils/family-data';
-import {
-  buildAdjacency,
-  DEMO_FAMILY,
-  type FamilyGraph,
-} from '@/components/landing/utils/family-graph';
+import { DEMO_FAMILY } from '@/components/landing/utils/demo-family';
 import { Button } from '@/components/ui/button';
 import { FamilyCanvas } from '@/islands/demo/FamilyCanvas';
+import {
+  buildAdjacency,
+  type FamilyGraph,
+  type ParentEdge,
+  type Person,
+} from '@/lib/relations';
 
 /**
  * The sandbox. The landing page's family, opened up so it can be extended.
@@ -23,6 +24,11 @@ import { FamilyCanvas } from '@/islands/demo/FamilyCanvas';
  * engine takes its adjacency as an argument instead of deriving one fixed one at module load.
  */
 export default function DemoTree() {
+  /*
+   * Read once, on mount, and held. The sandbox has no server-supplied year to thread through, and
+   * a clock read during render would differ between the SSR pass and hydration.
+   */
+  const [referenceYear] = useState(() => new Date().getUTCFullYear());
   const [graph, setGraph] = useState<FamilyGraph>(DEMO_FAMILY);
   const [focusId, setFocusId] = useState('you');
   const [addedIds, setAddedIds] = useState<ReadonlySet<string>>(new Set());
@@ -97,7 +103,7 @@ export default function DemoTree() {
         <div className="mt-5">
           <FamilyCanvas
             graph={graph}
-            adjacency={adjacency}
+            referenceYear={referenceYear}
             focusId={focusId}
             onFocusChange={setFocusId}
             addedIds={addedIds}

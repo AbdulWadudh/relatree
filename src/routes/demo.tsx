@@ -1,4 +1,9 @@
 import { createRoute } from 'honox/factory';
+import {
+  PALETTE_SCOPE_ATTRIBUTE,
+  PALETTE_STYLE_ID,
+  paletteStyleSheet,
+} from '@/components/canvas/palette-style';
 import { PageShell } from '@/components/PageShell';
 import { Button } from '@/components/ui/button';
 import DemoTree from '@/islands/demo/DemoTree';
@@ -27,7 +32,17 @@ export default createRoute((c) => {
           </p>
         </header>
 
-        <div className="mt-10">
+        {/*
+          The palette scope. The sandbox draws with the same generated edge colours as the
+          product canvas, and those arrive as custom properties, so the scope and its generated
+          stylesheet have to be present here too — otherwise every `var(--edge-*)` resolves to
+          nothing and the strokes fall back to React Flow's default grey.
+        */}
+        <div {...{ [PALETTE_SCOPE_ATTRIBUTE]: '' }} className="mt-10">
+          <style
+            id={PALETTE_STYLE_ID}
+            dangerouslySetInnerHTML={{ __html: paletteStyleSheet() }}
+          />
           <DemoTree />
         </div>
 

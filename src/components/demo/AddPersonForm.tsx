@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { Person, Sex } from '@/components/landing/utils/family-data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import type { Person, Sex } from '@/lib/relations';
 
 /** How the new person attaches to somebody already in the tree. */
 export type Attachment = 'child-of' | 'parent-of' | 'partner-of';

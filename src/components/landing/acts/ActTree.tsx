@@ -2,8 +2,8 @@ import { AnimatePresence, motion, useMotionValueEvent } from 'motion/react';
 import { memo, useRef } from 'react';
 import { useActProgress } from '../hooks/use-act-progress';
 import { Reveal } from '../Reveal';
+import { demoKinship } from '../utils/demo-family';
 import { PEOPLE, personById } from '../utils/family-data';
-import { kinship } from '../utils/kinship';
 import { EASE_OUT, ENTER_SECONDS, EXIT_SECONDS, STAGGER_SECONDS } from '../utils/motion-tokens';
 
 interface ActTreeProps {
@@ -113,7 +113,7 @@ function ActTreeImpl({ focusId, onFocusChange }: ActTreeProps) {
             </p>
             <dl className="grid gap-x-8 border-border border-t sm:grid-cols-2">
               {PEOPLE.map((person, rowIndex) => {
-                const { label } = kinship(focusId, person.id);
+                const { label } = demoKinship(focusId, person.id);
                 const isReader = person.id === focusId;
                 return (
                   <div

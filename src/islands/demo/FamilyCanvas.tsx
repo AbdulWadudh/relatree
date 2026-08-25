@@ -1,97 +1,68 @@
 import {
   Background,
+  ConnectionMode,
   Controls,
-  type Edge,
-  type Node,
   ReactFlow,
   ReactFlowProvider,
 } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import { useEffect, useMemo, useState } from 'react';
-import { PersonNode, type PersonNodeData } from '@/components/canvas/PersonNode';
-import type { Person } from '@/components/landing/utils/family-data';
-import type { Adjacency, FamilyGraph } from '@/components/landing/utils/family-graph';
-import { kinship } from '@/components/landing/utils/kinship';
-import { layoutGenerational } from '@/lib/layout/generational';
+import { EDGE_TYPES } from '@/components/canvas/edges';
+import { PersonNode } from '@/components/canvas/PersonNode';
+import type { CanvasRelation } from '@/components/canvas/types';
+import { useCanvasModel } from '@/islands/canvas/use-canvas-model';
+import type { FamilyGraph } from '@/lib/relations';
 
 interface FamilyCanvasProps {
   readonly graph: FamilyGraph;
-  readonly adjacency: Adjacency;
+  /** Passed in rather than read from a clock here, so an age cannot differ across hydration. */
+  readonly referenceYear: number;
   readonly focusId: string;
   readonly onFocusChange: (id: string) => void;
   readonly addedIds: ReadonlySet<string>;
 }
 
-const NODE = { nodeWidth: 176, nodeHeight: 96, gapX: 44, gapY: 88 } as const;
-
 /*
- * Declared once at module scope. React Flow warns — and re-instantiates every node — if this
- * object is a new reference on each render.
+ * Declared once at module scope. React Flow identifies node and edge types by component
+ * reference and re-instantiates everything if either object is new on a render.
  */
 const NODE_TYPES = { person: PersonNode };
 
-function toNodes(
-  people: readonly Person[],
-  positions: ReadonlyMap<string, { x: number; y: number }>,
-  adjacency: Adjacency,
-  focusId: string,
-  addedIds: ReadonlySet<string>,
-): Node<PersonNodeData>[] {
-  return people.map((person) => ({
-    id: person.id,
-    type: 'person',
-    position: positions.get(person.id) ?? { x: 0, y: 0 },
-    // The canvas is a reader, not an editor: dragging would imply a position worth keeping.
-    draggable: false,
-    data: {
-      name: person.name,
-      relation: kinship(focusId, person.id, adjacency).label,
-      born: person.born,
-      ...(person.died === undefined ? {} : { died: person.died }),
-      isFocus: person.id === focusId,
-      isAdded: addedIds.has(person.id),
-    },
-  }));
-}
-
-function toEdges(graph: FamilyGraph): Edge[] {
-  const parentage: Edge[] = graph.parentEdges.map((edge) => ({
-    id: `p-${edge.parent}-${edge.child}`,
-    source: edge.parent,
-    target: edge.child,
-    type: 'smoothstep',
-    style: { stroke: 'var(--muted-foreground)', strokeWidth: 1.5, opacity: 0.55 },
-  }));
-
-  const partnership: Edge[] = graph.spouseEdges.map(([a, b]) => ({
-    id: `s-${a}-${b}`,
-    source: a,
-    target: b,
-    sourceHandle: 'partner-end',
-    targetHandle: 'partner-start',
-    type: 'straight',
-    // Dashed and undirected-looking, because a union is not a descent.
-    style: { stroke: 'var(--primary)', strokeWidth: 1.5, strokeDasharray: '5 6', opacity: 0.7 },
-  }));
-
-  return [...parentage, ...partnership];
-}
-
 /**
- * The family canvas — React Flow over a deterministic generational layout.
+ * The sandbox canvas.
  *
- * Rendered only after mount. React Flow measures the DOM to place its viewport, so there is
- * nothing useful for it to render on the server; the placeholder keeps the server and the first
- * client pass identical and avoids a hydration mismatch, rather than leaving one to be
- * discovered in the console.
- *
- * Positions come from `lib/layout/generational.ts` and never from React Flow: the layout is pure
- * and deterministic, so the same family always draws the same shape, and adding a person moves
- * the tree predictably instead of rearranging it.
+ * Shares `PersonNode`, the edge components, the router and the palette with the product canvas
+ * rather than keeping a second implementation — which is why the demo also gained the single
+ * anchor, the fanned edges and the generated colours. The sandbox has no typed relations, so
+ * every edge here is stated as the plainest kind its shape allows: a parent edge is biological
+ * and a spouse edge is a marriage. That is an assumption about demo data, not a default anywhere
+ * else; real relations arrive typed from the schema.
  */
+function relationsFor(graph: FamilyGraph): readonly CanvasRelation[] {
+  return [
+    ...graph.parentEdges.map(
+      (edge): CanvasRelation => ({
+        id: `p:${edge.parent}:${edge.child}`,
+        source: edge.parent,
+        target: edge.child,
+        kind: 'parentage:biological',
+      }),
+    ),
+    ...graph.spouseEdges.map(
+      ([a, b]): CanvasRelation => ({
+        id: `s:${a}:${b}`,
+        source: a,
+        target: b,
+        kind: 'partnership:marriage',
+        status: 'active',
+      }),
+    ),
+  ];
+}
+
 export function FamilyCanvas({
   graph,
-  adjacency,
+  referenceYear,
   focusId,
   onFocusChange,
   addedIds,
@@ -99,16 +70,29 @@ export function FamilyCanvas({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  const layout = useMemo(
-    () => layoutGenerational(graph.people, graph.parentEdges, graph.spouseEdges, NODE),
-    [graph],
+  const seed = useMemo(
+    () => ({
+      treeId: 'demo',
+      treeName: 'Sample family',
+      focusId,
+      people: graph.people,
+      relations: relationsFor(graph),
+      referenceYear,
+      isSample: true,
+    }),
+    [graph, focusId, referenceYear],
   );
 
-  const nodes = useMemo(
-    () => toNodes(graph.people, layout.positions, adjacency, focusId, addedIds),
-    [graph.people, layout, adjacency, focusId, addedIds],
+  const { nodes, edges } = useCanvasModel(seed, focusId, onFocusChange);
+
+  // "Added by you" is a sandbox-only affordance, so it is layered on rather than in the model.
+  const marked = useMemo(
+    () =>
+      nodes.map((node) =>
+        addedIds.has(node.id) ? { ...node, data: { ...node.data, isAdded: true } } : node,
+      ),
+    [nodes, addedIds],
   );
-  const edges = useMemo(() => toEdges(graph), [graph]);
 
   if (!mounted) {
     return (
@@ -122,15 +106,22 @@ export function FamilyCanvas({
     <div className="h-[28rem] overflow-hidden rounded-xl border border-border bg-card/30 sm:h-[34rem]">
       <ReactFlowProvider>
         <ReactFlow
-          nodes={nodes}
-          edges={edges}
+          nodes={[...marked]}
+          edges={[...edges]}
           nodeTypes={NODE_TYPES}
-          onNodeClick={(_event, node) => onFocusChange(node.id)}
+          edgeTypes={EDGE_TYPES}
+          // One handle serves as both source and target only under Loose. See `PersonNode`.
+          connectionMode={ConnectionMode.Loose}
           fitView={true}
           fitViewOptions={{ padding: 0.15 }}
           minZoom={0.2}
           maxZoom={1.6}
           nodesConnectable={false}
+          nodesDraggable={false}
+          // The card's own button is the click target and the only tab stop. See `PersonNode`.
+          elementsSelectable={false}
+          nodesFocusable={false}
+          edgesFocusable={false}
           proOptions={{ hideAttribution: false }}
         >
           <Background gap={22} size={1} color="var(--border)" />

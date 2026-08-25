@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
+import { demoKinship } from './utils/demo-family';
 import { personById } from './utils/family-data';
-import { kinship } from './utils/kinship';
 import { EASE_OUT, EXIT_SECONDS, STAGGER_SECONDS } from './utils/motion-tokens';
 
 interface KinshipSummaryProps {
@@ -25,7 +25,7 @@ function sentence(focusId: string, targetId: string): string {
   if (target === undefined || focus === undefined) return '';
 
   const focusName = focusId === 'you' ? 'you' : focus.name;
-  const { label, gloss } = kinship(focusId, targetId);
+  const { label, gloss } = demoKinship(focusId, targetId);
 
   if (label === 'Aap') return `${target.name} is where you are reading the tree from.`;
   if (label === 'No recorded link') {
@@ -59,7 +59,7 @@ function nameAt(via: readonly string[], position: number): string {
  */
 export function KinshipSummary({ focusId, targetId }: KinshipSummaryProps) {
   const target = personById(targetId);
-  const relation = kinship(focusId, targetId);
+  const relation = demoKinship(focusId, targetId);
   const focusName = focusId === 'you' ? 'you' : (personById(focusId)?.name ?? focusId);
 
   if (target === undefined) return null;

@@ -1,4 +1,5 @@
-import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
+import { ViewIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -63,9 +64,9 @@ export default function PasswordField({
           className="absolute inset-e-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {visible ? (
-            <EyeSlashIcon className="size-4" aria-hidden={true} />
+            <HugeiconsIcon icon={ViewOffSlashIcon} size={16} aria-hidden={true} />
           ) : (
-            <EyeIcon className="size-4" aria-hidden={true} />
+            <HugeiconsIcon icon={ViewIcon} size={16} aria-hidden={true} />
           )}
         </button>
       </div>

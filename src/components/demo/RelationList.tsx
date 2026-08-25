@@ -1,8 +1,7 @@
-import { isLiving, type Person } from '@/components/landing/utils/family-data';
-import type { Adjacency } from '@/components/landing/utils/family-graph';
-import { kinship } from '@/components/landing/utils/kinship';
+import { isLiving } from '@/components/landing/utils/family-data';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { type Adjacency, kinship, type Person } from '@/lib/relations';
 
 interface RelationListProps {
   readonly people: readonly Person[];

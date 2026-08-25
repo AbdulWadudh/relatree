@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { demoKinship as kinship } from '@/components/landing/utils/demo-family';
 import { PEOPLE } from '@/components/landing/utils/family-data';
-import { kinship } from '@/components/landing/utils/kinship';
 
 describe('Indian kinship read from "you"', () => {
   const from = (id: string) => kinship('you', id).label;

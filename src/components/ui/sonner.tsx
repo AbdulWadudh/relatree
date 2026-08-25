@@ -1,10 +1,11 @@
 import {
-  CheckCircleIcon,
-  InfoIcon,
-  SpinnerIcon,
-  WarningIcon,
-  XCircleIcon,
-} from '@phosphor-icons/react';
+  Alert02Icon,
+  CancelCircleIcon,
+  CheckmarkCircle02Icon,
+  InformationCircleIcon,
+  Loading03Icon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
 import type { CSSProperties } from 'react';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
@@ -40,11 +41,18 @@ export function Toaster(props: ToasterProps) {
       // Phosphor, matching `iconLibrary` in components.json. Decorative: every toast carries
       // its meaning in its text, and the icon repeats it.
       icons={{
-        success: <CheckCircleIcon className="size-4" aria-hidden={true} />,
-        info: <InfoIcon className="size-4" aria-hidden={true} />,
-        warning: <WarningIcon className="size-4" aria-hidden={true} />,
-        error: <XCircleIcon className="size-4" aria-hidden={true} />,
-        loading: <SpinnerIcon className="size-4 animate-spin" aria-hidden={true} />,
+        success: <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} aria-hidden={true} />,
+        info: <HugeiconsIcon icon={InformationCircleIcon} size={16} aria-hidden={true} />,
+        warning: <HugeiconsIcon icon={Alert02Icon} size={16} aria-hidden={true} />,
+        error: <HugeiconsIcon icon={CancelCircleIcon} size={16} aria-hidden={true} />,
+        loading: (
+          <HugeiconsIcon
+            icon={Loading03Icon}
+            className="animate-spin"
+            size={16}
+            aria-hidden={true}
+          />
+        ),
       }}
       style={TOAST_TOKENS}
       toastOptions={{ classNames: { toast: 'cn-toast' } }}

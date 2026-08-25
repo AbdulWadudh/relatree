@@ -3,8 +3,8 @@ import { memo, useRef } from 'react';
 import { useActProgress } from '../hooks/use-act-progress';
 import { PersonName } from '../PersonName';
 import { Reveal } from '../Reveal';
+import { demoKinship } from '../utils/demo-family';
 import { personById } from '../utils/family-data';
-import { kinship } from '../utils/kinship';
 import { ACT_COLUMN, ACT_SECTION } from '../utils/layout';
 import { window01 } from '../utils/scroll-math';
 
@@ -70,7 +70,7 @@ function ActPairImpl({ focusId }: ActPairProps) {
                   <dd className="font-heading font-semibold text-base">
                     {to === 'you' ? 'You' : subject.name}
                     <span className="text-muted-foreground"> is </span>
-                    <span className="text-primary">{kinship(from, to).label}</span>
+                    <span className="text-primary">{demoKinship(from, to).label}</span>
                   </dd>
                 </div>
               );

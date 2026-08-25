@@ -158,6 +158,48 @@
 honox-island {
   display: contents;
 }
+/*
+ ---break---
+ */
+/*
+ * Descent flow on the canvas.
+ *
+ * A short dash travelling along a parentage stroke from the parent towards the child, so the
+ * direction of descent is legible without an arrowhead on every line. `pathLength: 100`
+ * normalises the geometry: the dash array and offset are then in hundredths of the path
+ * regardless of how long that path actually is, so one keyframe animates every edge at the same
+ * apparent speed and the loop closes seamlessly at -100.
+ *
+ * This animates `stroke-dashoffset`, which the project's motion rule does not list. The rule
+ * exists to keep animation off layout-triggering properties; `stroke-dashoffset` is paint-only
+ * on an SVG path and triggers neither layout nor reflow. There is also no transform that makes a
+ * dash travel along an arbitrary curve, so the alternative is no direction cue at all. The cost
+ * is a repaint per frame per animated edge, which is why the canvas stops animating above a
+ * node-count threshold rather than trusting it to scale.
+ */
+@keyframes relatree-descent-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+[data-edge-flow] {
+  animation: relatree-descent-flow 2.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-edge-flow] {
+    animation: none;
+    /*
+     * Hidden rather than parked mid-path: a stationary bright dash on every edge reads as data
+     * the canvas does not have. The stroke's own colour and dash still say what it is.
+     */
+    opacity: 0;
+  }
+}
 
 [data-surface='marketing'],
 [data-surface-tokens='marketing'] {

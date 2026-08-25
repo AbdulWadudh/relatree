@@ -1,7 +1,7 @@
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { KinshipSummary } from './KinshipSummary';
+import { demoKinship } from './utils/demo-family';
 import { personById } from './utils/family-data';
-import { kinship } from './utils/kinship';
 
 interface PersonNameProps {
   readonly id: string;
@@ -32,7 +32,7 @@ export function PersonName({ id, focusId }: PersonNameProps) {
   const person = personById(id);
   if (person === undefined) return null;
 
-  const { label } = kinship(focusId, id);
+  const { label } = demoKinship(focusId, id);
 
   return (
     <HoverCard>

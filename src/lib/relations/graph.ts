@@ -1,21 +1,15 @@
-import {
-  PARENT_EDGES,
-  type ParentEdge,
-  PEOPLE,
-  type Person,
-  SPOUSE_EDGES,
-} from './family-data';
+import type { ParentEdge, Person, SpouseEdge } from './types';
 
 /**
  * The graph the kinship engine walks, and the walk itself.
  *
- * Split out of `kinship.ts` and **parameterised**. It used to derive one fixed adjacency from
- * the demo family at module load, which is fine for a page that only ever reads one tree and
- * useless the moment somebody can add a person: the sandbox needs the same engine over a graph
- * that changes as they type.
- *
  * Nothing here knows any vocabulary. It answers "what is the route between these two people",
  * and `kinship.ts` answers "what is that route called".
+ *
+ * Every entry point takes its graph as an argument. There is deliberately no module-level
+ * default: the engine has to serve a fixed marketing family, a tree loaded from Gel, and a
+ * draft awaiting confirmation, and a baked-in adjacency would quietly make one of those the
+ * one the others depend on.
  */
 
 export type StepKind = 'parent' | 'child' | 'sibling' | 'spouse';
@@ -23,7 +17,7 @@ export type StepKind = 'parent' | 'child' | 'sibling' | 'spouse';
 export interface FamilyGraph {
   readonly people: readonly Person[];
   readonly parentEdges: readonly ParentEdge[];
-  readonly spouseEdges: readonly (readonly [string, string])[];
+  readonly spouseEdges: readonly SpouseEdge[];
 }
 
 type Edges = ReadonlyMap<string, readonly string[]>;
@@ -156,12 +150,3 @@ export function stepsFor(
   }
   return steps;
 }
-
-/** The invented family behind the landing page, prebuilt because it never changes. */
-export const DEMO_FAMILY: FamilyGraph = {
-  people: PEOPLE,
-  parentEdges: PARENT_EDGES,
-  spouseEdges: SPOUSE_EDGES,
-};
-
-export const DEMO_ADJACENCY: Adjacency = buildAdjacency(DEMO_FAMILY);

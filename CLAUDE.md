@@ -140,6 +140,26 @@ handling, portalling and RTL side-logic that a hand-rolled version silently drop
 | Contextual detail on hover or focus | **`HoverCard`** | Pointer devices only by design. Anything a phone must also reach needs a second, tap-reachable surface — see `PersonName` + `KinshipReadout`. |
 | Transient confirmation of something that happened | **`Toaster`** (sonner) via the `Flash` island | Mounted once. Server handlers redirect with a `flash` code from `lib/flash.ts`; the island raises the toast and strips the parameter. |
 
+**Icons are Hugeicons, and only Hugeicons.** `@hugeicons/react` for the renderer,
+`@hugeicons/core-free-icons` for the glyphs:
+
+```tsx
+import { Cancel01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+
+<HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} aria-hidden={true} />
+```
+
+No `lucide-react`, no `@phosphor-icons/react`, no inline `<svg>` for something the set already has.
+Two icon families in one interface is visible — stroke weight, corner radius and optical size differ
+between sets, and the mismatch reads as a bug. Size with the `size` prop rather than a `size-*`
+class: the component renders an `<svg>` with explicit width and height attributes, so a utility class
+fights an attribute instead of replacing it.
+
+The registry does not reliably emit Hugeicons even with `"iconLibrary": "hugeicons"` in
+`components.json`. **After `shadcn add`, check the new file's icon imports and convert them** — this
+is the one place where registry output is expected to need editing.
+
 **`useId` is unsafe inside an island.** HonoX hydrates every island as its own React root, so
 the server's `useId` counter and the client's do not agree and React reports a hydration
 mismatch it will not patch up. The consequence is not cosmetic: a mismatched id silently breaks

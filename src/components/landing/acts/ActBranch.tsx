@@ -2,8 +2,8 @@ import { memo, useRef } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { PersonName } from '../PersonName';
 import { Reveal, SettleIn } from '../Reveal';
+import { demoKinship } from '../utils/demo-family';
 import { isLiving, personById } from '../utils/family-data';
-import { kinship } from '../utils/kinship';
 import { ACT_COLUMN, ACT_SECTION } from '../utils/layout';
 
 interface ActBranchProps {
@@ -57,7 +57,7 @@ function ActBranchImpl({ focusId }: ActBranchProps) {
                   variant={id === 'you' ? 'secondary' : 'default'}
                   className="shrink-0 bg-primary/15 text-primary"
                 >
-                  {kinship('you', id).label}
+                  {demoKinship('you', id).label}
                 </Badge>
                 {/*
                   Spelled out rather than tabulated. An earlier version printed the year and

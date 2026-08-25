@@ -1,11 +1,4 @@
-import type { Person } from './family-data';
-import {
-  type Adjacency,
-  DEMO_ADJACENCY,
-  type Step,
-  shortestRoute,
-  stepsFor,
-} from './family-graph';
+import { type Adjacency, type Step, shortestRoute, stepsFor } from './graph';
 import {
   bySex,
   CHILD,
@@ -25,7 +18,8 @@ import {
   type Term,
   term,
   UNKNOWN,
-} from './kinship-terms';
+} from './terms';
+import type { Person } from './types';
 
 export interface Kinship {
   /** The Indian term, e.g. "Bhanja". */
@@ -196,11 +190,7 @@ function hopLabel(step: Step, self: Person): string {
  * The same pair of people produces a different answer for every focus, which is the entire
  * point of the product.
  */
-export function kinship(
-  focus: string,
-  targetId: string,
-  adjacency: Adjacency = DEMO_ADJACENCY,
-): Kinship {
+export function kinship(focus: string, targetId: string, adjacency: Adjacency): Kinship {
   const target = adjacency.byId.get(targetId);
   const self = adjacency.byId.get(focus);
   const route = shortestRoute(adjacency, focus, targetId);

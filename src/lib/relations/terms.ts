@@ -1,4 +1,4 @@
-import type { Person } from './family-data';
+import type { Person } from './types';
 
 /**
  * Indian kinship vocabulary.

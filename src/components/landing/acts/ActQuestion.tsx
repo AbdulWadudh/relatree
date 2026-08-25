@@ -11,7 +11,7 @@ import { memo, useRef } from 'react';
 import { PersonName } from '../PersonName';
 import { Reveal, RevealItem } from '../Reveal';
 import { SpotlightCard } from '../SpotlightCard';
-import { kinship } from '../utils/kinship';
+import { demoKinship } from '../utils/demo-family';
 import { ACT_COLUMN_WIDE, ACT_SECTION } from '../utils/layout';
 
 interface ActQuestionProps {
@@ -68,7 +68,7 @@ const CAPABILITIES: readonly Capability[] = [
  */
 function ActQuestionImpl({ focusId }: ActQuestionProps) {
   const section = useRef<HTMLElement>(null);
-  const answer = kinship('you', 'kabir');
+  const answer = demoKinship('you', 'kabir');
 
   return (
     <section ref={section} className={ACT_SECTION} aria-labelledby="act-question">
@@ -98,7 +98,7 @@ function ActQuestionImpl({ focusId }: ActQuestionProps) {
           </ol>
           <p className="mt-5 text-muted-foreground text-sm leading-relaxed">
             Ask about <PersonName id="vikram" focusId={focusId} /> and the answer is{' '}
-            <span className="text-foreground">{kinship('you', 'vikram').label}</span>, not
+            <span className="text-foreground">{demoKinship('you', 'vikram').label}</span>, not
             Chacha. He is your father&rsquo;s elder brother, and the word turns on the order
             they were born in. Relatree keeps the distinctions your family already makes rather
             than flattening them into one word.

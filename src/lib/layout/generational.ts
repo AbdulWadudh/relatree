@@ -1,19 +1,48 @@
+import {
+  buildRelations,
+  buildUnions,
+  familyKey,
+  groupGeneration,
+  type SiblingGroup,
+} from './family-groups';
+import { meanX, orderGroups, placeRow } from './row-placement';
+
 /**
- * Deterministic generational layout.
+ * Deterministic family-tree layout.
  *
  * Pure and dependency-free: no React, no database, no rendering library. The same input always
- * produces byte-identical output, which is what lets a caller memoise on graph identity and,
- * if profiling ever demands it, move the whole thing into a worker.
+ * produces byte-identical output, which is what lets a caller memoise on graph identity and, if
+ * profiling ever demands it, move the whole thing into a worker.
  *
- * It deliberately does not use a general-purpose graph layout package. A family graph is not an
- * arbitrary graph — it is already ranked, by generation — so the hard part of force-directed or
- * hierarchical layout does not apply, and a dependency would buy nothing that this file does not
- * do in a hundred lines.
+ * It deliberately does not use a general-purpose graph layout package. A family graph is already
+ * ranked, by generation, so the hard part of force-directed layout does not apply — but ranking is
+ * only half the problem, and getting the other half wrong is what made the first version useless.
+ *
+ * ## Why this is not a grid
+ *
+ * The first version ordered each generation by birth year and spread it evenly. Ranks were correct
+ * and everything else was wrong: a couple could be three columns apart, siblings were interleaved
+ * with strangers, and because nobody sat near their own parents the parentage lines crossed the
+ * middle of the canvas. It rendered as a grid of cards with lines through it, which is exactly what
+ * it was.
+ *
+ * A family tree has structure inside a generation, and this places that structure:
+ *
+ * 1. **Sibling groups.** Children of one couple form a contiguous run, and a married-in partner
+ *    sits immediately beside their spouse. `family-groups.ts` builds these.
+ * 2. **Ordered by their parents.** A generation's groups are laid out left to right in the order
+ *    their parent couples appear above, so descent lines run roughly straight down and families do
+ *    not interleave.
+ * 3. **Separated.** The gap between two sibling groups is much larger than the gap inside one, so a
+ *    family reads as a unit rather than as part of a continuous row.
+ * 4. **Parents centred over children.** A bottom-up pass moves each couple to the middle of its
+ *    children's span, then a left-to-right sweep restores minimum spacing without reordering
+ *    anything — so no crossings are introduced while fixing the centring.
  */
 
 export interface LayoutPerson {
   readonly id: string;
-  /** Birth year. Orders people within a generation; ties fall back to id. */
+  /** Birth year. Orders people within a sibling group; ties fall back to id. */
   readonly born: number;
 }
 
@@ -27,7 +56,10 @@ export type LayoutSpouseEdge = readonly [string, string];
 export interface LayoutOptions {
   readonly nodeWidth: number;
   readonly nodeHeight: number;
+  /** Between two cards inside one family group — a couple, or two siblings. */
   readonly gapX: number;
+  /** Between one family group and the next. Deliberately much larger than `gapX`. */
+  readonly groupGapX: number;
   readonly gapY: number;
 }
 
@@ -50,8 +82,8 @@ const MAX_GENERATIONS = 64;
 /**
  * Generation of every person: one deeper than their deepest parent.
  *
- * Deepest rather than shallowest, so a person whose parents sit on different ranks is drawn
- * below both of them and no parentage line ever points upwards.
+ * Deepest rather than shallowest, so a person whose parents sit on different ranks is drawn below
+ * both of them and no parentage line ever points upwards.
  */
 function assignGenerations(
   people: readonly LayoutPerson[],
@@ -74,64 +106,13 @@ function assignGenerations(
     const parents = parentsOf.get(id) ?? [];
     const next = new Set([...seen, id]);
     let depth = 0;
-    for (const parent of parents) {
-      depth = Math.max(depth, resolve(parent, next) + 1);
-    }
+    for (const parent of parents) depth = Math.max(depth, resolve(parent, next) + 1);
     generations.set(id, depth);
     return depth;
   };
 
   for (const person of people) resolve(person.id, new Set());
   return generations;
-}
-
-/**
- * Orders one generation.
- *
- * Birth year first, id second. The id tiebreak is what makes the result deterministic: two
- * people born in the same year must not swap places between renders, or the canvas reshuffles
- * every time anything unrelated changes.
- */
-function orderRank(rank: readonly LayoutPerson[]): readonly LayoutPerson[] {
-  return [...rank].sort((a, b) =>
-    a.born === b.born ? a.id.localeCompare(b.id) : a.born - b.born,
-  );
-}
-
-/**
- * Pulls each spouse in beside their partner.
- *
- * A single pass, and only within a generation — a partner on another rank is left where the
- * birth-year ordering put them. Couples reading as a pair is worth this much and no more;
- * chasing perfect pairing turns into crossing minimisation, which is Phase 2's problem.
- */
-function pairSpouses(
-  rank: readonly LayoutPerson[],
-  spouseEdges: readonly LayoutSpouseEdge[],
-): readonly LayoutPerson[] {
-  const inRank = new Set(rank.map((person) => person.id));
-  const partnerOf = new Map<string, string>();
-  for (const [a, b] of spouseEdges) {
-    if (!inRank.has(a) || !inRank.has(b)) continue;
-    if (!partnerOf.has(a)) partnerOf.set(a, b);
-    if (!partnerOf.has(b)) partnerOf.set(b, a);
-  }
-
-  const placed = new Set<string>();
-  const ordered: LayoutPerson[] = [];
-  for (const person of rank) {
-    if (placed.has(person.id)) continue;
-    ordered.push(person);
-    placed.add(person.id);
-
-    const partnerId = partnerOf.get(person.id);
-    if (partnerId === undefined || placed.has(partnerId)) continue;
-    const partner = rank.find((candidate) => candidate.id === partnerId);
-    if (partner === undefined) continue;
-    ordered.push(partner);
-    placed.add(partner.id);
-  }
-  return ordered;
 }
 
 export function layoutGenerational(
@@ -141,6 +122,10 @@ export function layoutGenerational(
   options: LayoutOptions,
 ): LayoutResult {
   const generations = assignGenerations(people, parentEdges);
+  const relations = buildRelations(parentEdges, spouseEdges);
+  const stepX = options.nodeWidth + options.gapX;
+  const stepY = options.nodeHeight + options.gapY;
+  const groupStep = options.nodeWidth + options.groupGapX;
 
   const ranks = new Map<number, LayoutPerson[]>();
   for (const person of people) {
@@ -149,25 +134,78 @@ export function layoutGenerational(
     if (rank === undefined) ranks.set(generation, [person]);
     else rank.push(person);
   }
+  const depths = [...ranks.keys()].sort((a, b) => a - b);
 
-  const stepX = options.nodeWidth + options.gapX;
-  const stepY = options.nodeHeight + options.gapY;
-  const widest = Math.max(...[...ranks.values()].map((rank) => rank.length), 1);
-
+  /*
+   * Pass one, top down: group each generation and lay it out in the order its parents sit above.
+   * The groups are kept, because the refining sweeps below need to move whole families rather than
+   * individual cards.
+   */
   const positions = new Map<string, Point>();
-  for (const [generation, rank] of ranks) {
-    const ordered = pairSpouses(orderRank(rank), spouseEdges);
-    // Each rank is centred against the widest one, so the tree reads as a column.
-    const offset = ((widest - ordered.length) * stepX) / 2;
-    ordered.forEach((person, index) => {
-      positions.set(person.id, { x: offset + index * stepX, y: generation * stepY });
-    });
+  const groupsByDepth = new Map<number, readonly SiblingGroup[]>();
+  for (const depth of depths) {
+    const groups = groupGeneration(ranks.get(depth) ?? [], relations);
+    groupsByDepth.set(depth, groups);
+    placeRow(
+      orderGroups(groups, positions),
+      (group) => meanX(group.parents, positions),
+      positions,
+      depth * stepY,
+      stepX,
+      groupStep,
+    );
   }
 
+  /*
+   * Pass two: alternate sweeps down and up until the tree settles.
+   *
+   * Downwards puts children under their parents; upwards puts parents over their children. Neither
+   * alone is enough — a child centred under its parents can pull the parents off-centre from their
+   * other children, and vice versa — so they are alternated. Three rounds is where the sample stops
+   * moving; it is a fixed count rather than a convergence test because the sweeps can oscillate by a
+   * pixel between two equally good arrangements and a loop waiting for stillness would not end.
+   */
+  const unions = buildUnions(parentEdges, relations);
+  const childrenOfGroup = (group: SiblingGroup): readonly string[] =>
+    unions
+      .filter((union) => union.partners.some((id) => group.members.includes(id)))
+      .flatMap((union) => union.children);
+
+  for (let round = 0; round < 3; round += 1) {
+    for (const depth of depths) {
+      placeRow(
+        groupsByDepth.get(depth) ?? [],
+        (group) => meanX(group.parents, positions),
+        positions,
+        depth * stepY,
+        stepX,
+        groupStep,
+      );
+    }
+    for (const depth of [...depths].reverse()) {
+      placeRow(
+        groupsByDepth.get(depth) ?? [],
+        (group) => meanX(childrenOfGroup(group), positions),
+        positions,
+        depth * stepY,
+        stepX,
+        groupStep,
+      );
+    }
+  }
+
+  /* Normalise so the leftmost card sits at zero, which keeps `width` honest for `fitView`. */
+  const xs = [...positions.values()].map((point) => point.x);
+  const shift = xs.length === 0 ? 0 : Math.min(...xs);
+  for (const [id, point] of positions) positions.set(id, { x: point.x - shift, y: point.y });
+
+  const maxX = xs.length === 0 ? 0 : Math.max(...xs) - shift;
   return {
     positions,
     generations,
-    width: widest * stepX,
-    height: ranks.size * stepY,
+    width: maxX + options.nodeWidth,
+    height: depths.length * stepY,
   };
 }
+
+export { familyKey };
