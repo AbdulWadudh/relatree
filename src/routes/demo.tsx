@@ -58,6 +58,6 @@ export default createRoute((c) => {
         </footer>
       </div>
     </PageShell>,
-    { title: 'Try the demo' },
+    { title: 'Try the demo', surface: 'marketing' },
   );
 });

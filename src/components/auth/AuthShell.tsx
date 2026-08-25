@@ -13,9 +13,9 @@ interface AuthShellProps {
 /**
  * The frame for sign-in and sign-up.
  *
- * Carries `data-surface="marketing"` so these pages continue the landing page rather than
- * dropping into the app's light theme — they are still the outside of the product, and a
- * visitor arriving from the hero should not feel the lights come on.
+ * The route passes `surface: 'marketing'` to the renderer so these pages continue the landing
+ * page rather than dropping into the app's light theme — they are still the outside of the
+ * product, and a visitor arriving from the hero should not feel the lights come on.
  *
  * The root viewport still does not scroll: the shell is a fixed-height column and the
  * `ScrollArea` inside it is the only scroll container, which is what keeps the layout honest
@@ -24,11 +24,7 @@ interface AuthShellProps {
 export function AuthShell({ title, subtitle, children, footer }: AuthShellProps) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <main
-        id="main"
-        data-surface="marketing"
-        className="relative min-h-0 flex-1 overflow-hidden"
-      >
+      <main id="main" className="relative min-h-0 flex-1 overflow-hidden">
         {/* Mixed from the surface tokens, same as the landing page's ground. */}
         <div
           aria-hidden={true}

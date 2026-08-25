@@ -13,6 +13,6 @@ export default createRoute((c) => {
     <PageShell signedIn={signedIn}>
       <LandingExperience signedIn={signedIn} />
     </PageShell>,
-    { title: 'Home' },
+    { title: 'Home', surface: 'marketing' },
   );
 });

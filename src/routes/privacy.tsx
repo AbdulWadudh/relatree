@@ -107,6 +107,6 @@ export default createRoute((c) => {
         for the public.
       </p>
     </LegalPage>,
-    { title: 'Privacy' },
+    { title: 'Privacy', surface: 'marketing' },
   );
 });

@@ -115,6 +115,6 @@ export default createRoute((c) => {
         reviewed by a lawyer and should be before this service is offered to the public.
       </p>
     </LegalPage>,
-    { title: 'Terms of service' },
+    { title: 'Terms of service', surface: 'marketing' },
   );
 });

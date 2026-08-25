@@ -5,6 +5,13 @@
 declare module '@hono/react-renderer' {
   interface Props {
     title?: string;
+    /**
+     * Theme scope for the whole document. Set on `<body>` rather than on a wrapper so that
+     * portalled popups — which render as children of `<body>` — inherit it, and so the page
+     * ground itself is painted. Scoping it lower left `<body>` on the light `:root` palette,
+     * which showed as a white band whenever a popup grew the document past the viewport.
+     */
+    surface?: 'marketing';
   }
 }
 

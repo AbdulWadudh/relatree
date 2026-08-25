@@ -96,6 +96,6 @@ export default createRoute((c) => {
         </Button>
       </form>
     </AuthShell>,
-    { title: 'Sign in' },
+    { title: 'Sign in', surface: 'marketing' },
   );
 });

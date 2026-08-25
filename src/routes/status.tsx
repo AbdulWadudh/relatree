@@ -28,6 +28,6 @@ export default createRoute(async (c) => {
         <LiveStatus initial={report} />
       </div>
     </PageShell>,
-    { title: 'Status' },
+    { title: 'Status', surface: 'marketing' },
   );
 });

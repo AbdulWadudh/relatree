@@ -10,6 +10,7 @@ import {
   ComboboxList,
   ComboboxTrigger,
   ComboboxValue,
+  useComboboxAnchor,
 } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -77,6 +78,14 @@ const FIELD = {
 
 const TRIGGER_CLASS = 'min-h-11 w-full';
 
+/*
+ * `ComboboxTrigger` ships unstyled — it is meant to be composed with an `InputGroup` or a
+ * `Button` — so on its own it collapsed to the size of its caret icon. These are the classes
+ * `SelectTrigger` carries, so the two pickers in this form look like the same control.
+ */
+const COMBO_TRIGGER_CLASS =
+  'flex min-h-11 w-full items-center justify-between gap-1.5 rounded-3xl border border-transparent bg-input/50 px-3 text-start text-sm outline-none transition-[color,box-shadow,background-color] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30';
+
 /**
  * Adds one person and the single edge that ties them in.
  *
@@ -99,11 +108,18 @@ export function AddPersonForm({ people, onAdd }: AddPersonFormProps) {
    * rather than rebuilding its members.
    */
   const [relative, setRelative] = useState<Person | null>(people[0] ?? null);
+  /*
+   * The popup anchors to this wrapper, not to the trigger's own box. Left to itself Base UI
+   * measured the caret icon and reported `--anchor-width: 24px`, so the list rendered 52px wide
+   * pinned to the far edge of the viewport instead of under the field.
+   */
+  const anchorRef = useComboboxAnchor();
 
   const year = Number.parseInt(born, 10);
   const ready = name.trim().length > 0 && Number.isFinite(year) && relative !== null;
   const relativeName = relative?.name ?? 'someone';
   const attachmentLabel = ATTACHMENTS.find((option) => option.value === attachment)?.label;
+  const sexLabel = SEXES.find((option) => option.value === sex)?.label;
 
   return (
     <form
@@ -152,7 +168,8 @@ export function AddPersonForm({ people, onAdd }: AddPersonFormProps) {
           }}
         >
           <SelectTrigger id={FIELD.sex} className={TRIGGER_CLASS}>
-            <SelectValue />
+            {/* The label, not the raw value: the trigger otherwise read "unspecified". */}
+            <SelectValue>{sexLabel}</SelectValue>
           </SelectTrigger>
           <SelectContent surface="marketing">
             {SEXES.map((option) => (
@@ -178,7 +195,7 @@ export function AddPersonForm({ people, onAdd }: AddPersonFormProps) {
               aria-label="Relationship"
               className={TRIGGER_CLASS}
             >
-              <SelectValue />
+              <SelectValue>{attachmentLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent surface="marketing">
               {ATTACHMENTS.map((option) => (
@@ -200,19 +217,24 @@ export function AddPersonForm({ people, onAdd }: AddPersonFormProps) {
             onValueChange={(value) => setRelative(value)}
             itemToStringValue={(item) => item.name}
           >
-            <ComboboxTrigger
-              id={FIELD.relative}
-              aria-label="Existing person"
-              className={TRIGGER_CLASS}
-            >
-              <ComboboxValue>{relativeName}</ComboboxValue>
-            </ComboboxTrigger>
-            <ComboboxContent surface="marketing">
+            <div ref={anchorRef} className="w-full">
+              <ComboboxTrigger
+                id={FIELD.relative}
+                aria-label="Existing person"
+                className={COMBO_TRIGGER_CLASS}
+              >
+                <ComboboxValue>{relativeName}</ComboboxValue>
+              </ComboboxTrigger>
+            </div>
+            <ComboboxContent surface="marketing" anchor={anchorRef}>
               <ComboboxInput placeholder="Search names…" />
               <ComboboxEmpty>No one by that name.</ComboboxEmpty>
               <ComboboxList>
                 {(person: Person) => (
-                  <ComboboxItem key={person.id} value={person.id}>
+                  // The item's value is the person, not their id: `items` and `value` share one
+                  // generic, so an id here never matches an entry in `items` and selection
+                  // silently resolves to null.
+                  <ComboboxItem key={person.id} value={person}>
                     {person.name}
                   </ComboboxItem>
                 )}

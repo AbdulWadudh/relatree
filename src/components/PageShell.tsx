@@ -18,8 +18,6 @@ export function PageShell({
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <main
         id="main"
-        // Scopes the marketing theme. See `[data-surface='marketing']` in style.css.
-        data-surface="marketing"
         className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
       >
         <SiteHeader signedIn={signedIn} />

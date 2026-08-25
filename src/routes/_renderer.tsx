@@ -24,7 +24,7 @@ const REACT_REFRESH_PREAMBLE = [
 const stylesheet = isProd ? `/static/style.css${bust}` : '/src/style.css';
 const clientEntry = isProd ? `/static/client.js${bust}` : '/src/client.ts';
 
-export default reactRenderer(({ children, title }) => {
+export default reactRenderer(({ children, title, surface }) => {
   const pageTitle = title === undefined ? config.app.name : `${title} · ${config.app.name}`;
 
   return (
@@ -80,7 +80,7 @@ export default reactRenderer(({ children, title }) => {
         )}
         <script type="module" src={clientEntry} defer={true} />
       </head>
-      <body className="h-full">
+      <body className="h-full" data-surface={surface}>
         <a
           href="#main"
           className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:start-4 focus-visible:top-4 focus-visible:z-50 focus-visible:rounded-md focus-visible:bg-background focus-visible:px-4 focus-visible:py-2 focus-visible:font-medium focus-visible:text-sm focus-visible:ring-2 focus-visible:ring-ring"
