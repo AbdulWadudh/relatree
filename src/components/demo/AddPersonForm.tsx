@@ -1,17 +1,6 @@
 import { useState } from 'react';
 import type { Person, Sex } from '@/components/landing/utils/family-data';
 import { Button } from '@/components/ui/button';
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxTrigger,
-  ComboboxValue,
-  useComboboxAnchor,
-} from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -78,14 +67,6 @@ const FIELD = {
 
 const TRIGGER_CLASS = 'min-h-11 w-full';
 
-/*
- * `ComboboxTrigger` ships unstyled — it is meant to be composed with an `InputGroup` or a
- * `Button` — so on its own it collapsed to the size of its caret icon. These are the classes
- * `SelectTrigger` carries, so the two pickers in this form look like the same control.
- */
-const COMBO_TRIGGER_CLASS =
-  'flex min-h-11 w-full items-center justify-between gap-1.5 rounded-3xl border border-transparent bg-input/50 px-3 text-start text-sm outline-none transition-[color,box-shadow,background-color] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30';
-
 /**
  * Adds one person and the single edge that ties them in.
  *
@@ -108,12 +89,6 @@ export function AddPersonForm({ people, onAdd }: AddPersonFormProps) {
    * rather than rebuilding its members.
    */
   const [relative, setRelative] = useState<Person | null>(people[0] ?? null);
-  /*
-   * The popup anchors to this wrapper, not to the trigger's own box. Left to itself Base UI
-   * measured the caret icon and reported `--anchor-width: 24px`, so the list rendered 52px wide
-   * pinned to the far edge of the viewport instead of under the field.
-   */
-  const anchorRef = useComboboxAnchor();
 
   const year = Number.parseInt(born, 10);
   const ready = name.trim().length > 0 && Number.isFinite(year) && relative !== null;
@@ -207,40 +182,34 @@ export function AddPersonForm({ people, onAdd }: AddPersonFormProps) {
           </Select>
 
           {/*
-            Searchable, not a plain list. Thirteen names fit in a dropdown; a real family does
-            not, and this is the same picker the app will need for `find_person`. The filtering
-            is client-side over a list already in memory, so there is nothing to debounce.
+            A plain select, not a searchable combobox.
+            The combobox would not stay open on a real click and the cause was not pinned down,
+            so this is the version that demonstrably works. It needs to become searchable before
+            a real family — hundreds of names do not belong in a list — but a picker that opens
+            beats a picker that searches and does not.
           */}
-          <Combobox
-            items={people}
-            value={relative}
-            onValueChange={(value) => setRelative(value)}
-            itemToStringValue={(item) => item.name}
+          <Select
+            value={relative?.id ?? ''}
+            onValueChange={(value) => {
+              const picked = people.find((person) => person.id === value);
+              if (picked !== undefined) setRelative(picked);
+            }}
           >
-            <div ref={anchorRef} className="w-full">
-              <ComboboxTrigger
-                id={FIELD.relative}
-                aria-label="Existing person"
-                className={COMBO_TRIGGER_CLASS}
-              >
-                <ComboboxValue>{relativeName}</ComboboxValue>
-              </ComboboxTrigger>
-            </div>
-            <ComboboxContent surface="marketing" anchor={anchorRef}>
-              <ComboboxInput placeholder="Search names…" />
-              <ComboboxEmpty>No one by that name.</ComboboxEmpty>
-              <ComboboxList>
-                {(person: Person) => (
-                  // The item's value is the person, not their id: `items` and `value` share one
-                  // generic, so an id here never matches an entry in `items` and selection
-                  // silently resolves to null.
-                  <ComboboxItem key={person.id} value={person}>
-                    {person.name}
-                  </ComboboxItem>
-                )}
-              </ComboboxList>
-            </ComboboxContent>
-          </Combobox>
+            <SelectTrigger
+              id={FIELD.relative}
+              aria-label="Existing person"
+              className={TRIGGER_CLASS}
+            >
+              <SelectValue>{relativeName}</SelectValue>
+            </SelectTrigger>
+            <SelectContent surface="marketing">
+              {people.map((person) => (
+                <SelectItem key={person.id} value={person.id}>
+                  {person.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         {/* Reads the selection back as a sentence, so two dropdowns cannot be misread. */}
         <p className="text-muted-foreground text-xs">
