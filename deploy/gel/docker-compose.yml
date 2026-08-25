@@ -1,0 +1,41 @@
+# Gel 7 for Coolify. Deploy as a "Docker Compose" resource.
+#
+# Gel speaks its own binary protocol over TLS on 5656 — it is not HTTP, so Coolify's Traefik
+# proxy cannot route it. Two consequences:
+#   1. Prefer keeping this on Coolify's internal network and connecting from the app by
+#      service name (`gel:5656`). Nothing needs to be published.
+#   2. Only publish 5656 if you genuinely need external access (local CLI, migrations from a
+#      laptop). A published database port is a standing invitation; pair it with a strong
+#      password and a firewall allowlist.
+
+services:
+  gel:
+    image: geldata/gel:7
+    restart: unless-stopped
+    environment:
+      # Required. Generate with: openssl rand -base64 36
+      GEL_SERVER_PASSWORD: ${GEL_SERVER_PASSWORD:?set GEL_SERVER_PASSWORD in Coolify}
+      # Self-signed is correct here: the cert is consumed by our own app, not a browser.
+      # Clients must then pin the CA or set GEL_CLIENT_TLS_SECURITY=insecure.
+      GEL_SERVER_TLS_CERT_MODE: generate_self_signed
+      # Never let a container restart silently mutate the schema. Migrations are applied
+      # explicitly by `bun run db:migrate`, so a rollback is a deploy, not a surprise.
+      GEL_DOCKER_APPLY_MIGRATIONS: never
+      GEL_DOCKER_LOG_LEVEL: info
+    volumes:
+      - gel-data:/var/lib/gel/data
+    ports:
+      # Comment this out once the app is deployed alongside and uses `gel:5656` internally.
+      - '5656:5656'
+    healthcheck:
+      # Assumes curl is present in the image — unverified here (no Docker daemon available).
+      # If the container reports unhealthy but the logs look fine, drop this block and let
+      # Coolify's own TCP check handle it.
+      test: ['CMD-SHELL', 'curl -fsSk https://127.0.0.1:5656/server/status/ready || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+volumes:
+  gel-data:

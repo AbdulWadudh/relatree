@@ -1,0 +1,65 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      gel:
+        condition: service_healthy
+    environment:
+      - SERVICE_FQDN_APP_3000
+      - APP_BASE_URL=${SERVICE_URL_APP_3000}
+
+      - NODE_ENV=production
+      - PORT=3000
+      - HOST=0.0.0.0
+
+      - GEL_DSN=gel://admin:${SERVICE_PASSWORD_64_GEL}@gel:5656
+      - GEL_CLIENT_TLS_SECURITY=insecure
+
+      - VAULT_KEY=${SERVICE_HEX_64_VAULT}
+      - SESSION_COOKIE_SECURE=true
+
+      - OBSERVABILITY_ENABLED=${OBSERVABILITY_ENABLED:-false}
+      - OPENOBSERVE_URL=${OPENOBSERVE_URL:-}
+      - OPENOBSERVE_ORG=${OPENOBSERVE_ORG:-}
+      - OPENOBSERVE_AUTH_TOKEN=${OPENOBSERVE_AUTH_TOKEN:-}
+      - OPENOBSERVE_LOG_STREAM=${OPENOBSERVE_LOG_STREAM:-relatree_logs}
+      - RUM_ENABLED=${RUM_ENABLED:-false}
+      - RUM_APPLICATION_ID=${RUM_APPLICATION_ID:-}
+      - RUM_CLIENT_TOKEN=${RUM_CLIENT_TOKEN:-}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'bun',
+          '-e',
+          "const r=await fetch('http://127.0.0.1:3000/api/health').catch(()=>null);process.exit(r&&r.ok?0:1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  gel:
+    image: geldata/gel:7
+    restart: unless-stopped
+    environment:
+      - GEL_SERVER_PASSWORD=${SERVICE_PASSWORD_64_GEL}
+      - GEL_SERVER_TLS_CERT_MODE=generate_self_signed
+      # A container restart must never mutate the schema. Migrations run explicitly through
+      # `bun run db:migrate`, so a schema change is always a deliberate act.
+      - GEL_DOCKER_APPLY_MIGRATIONS=never
+      - GEL_DOCKER_LOG_LEVEL=info
+    volumes:
+      - gel-data:/var/lib/gel/data
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsSk https://127.0.0.1:5656/server/status/ready || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+volumes:
+  gel-data:

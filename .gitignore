@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.local
+*.local
+.vite/
+dbschema/edgedb.toml.lock
+
+.serve.log
+.dev.log
+scrollcraft/builds
+
+# scrollcraft build workspace: brief, fingerprint registry, verification screenshots.
+scrollcraft/
+
+# Verification screenshots are artifacts, never source.
+/*.png

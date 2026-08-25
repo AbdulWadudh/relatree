@@ -1,0 +1,22 @@
+node_modules
+dist
+.git
+.github
+.vscode
+.idea
+
+# Never bake secrets into an image layer. Also keeps NODE_ENV=development out of the build,
+# which would otherwise flip Vite to dev asset paths inside the container.
+.env
+.env.*
+!.env.example
+
+*.log
+.dev.log
+.serve.log
+coverage
+changelogs
+deploy
+tests
+*.md
+!README.md
