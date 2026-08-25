@@ -1,0 +1,107 @@
+module default {
+
+  # Privileged: no access policies. Only lib/auth may query this type. See SCHEMA.md §6.2.
+  type User extending Timestamped {
+    required email: str {
+      constraint exclusive;
+      constraint min_len_value(3);
+      constraint max_len_value(320);
+    }
+    required password_hash: str;
+    required display_name: str {
+      constraint max_len_value(120);
+    }
+    required is_admin: bool { default := false; }
+    required email_verified: bool { default := false; }
+    required locale: str { default := 'en-US'; }
+    avatar: MediaAsset { on target delete allow; }
+
+    multi memberships := .<user[is TreeMembership];
+    multi trees := .<user[is TreeMembership].tree;
+  }
+
+  # Privileged: no access policies. Resolved before an identity exists.
+  type Session {
+    required token_hash: str { constraint exclusive; }
+    required user: User { on target delete delete source; }
+    required created_at: datetime {
+      default := datetime_of_statement();
+      readonly := true;
+    }
+    required expires_at: datetime;
+    ip: str;
+    user_agent: str;
+
+    index on (.expires_at);
+  }
+
+  type Tree extending Timestamped {
+    required name: str { constraint max_len_value(160); }
+    required slug: str {
+      constraint exclusive;
+      constraint regexp(r'^[a-z0-9][a-z0-9-]{2,63}$');
+    }
+    required owner: User { on target delete delete source; }
+    required visibility: TreeVisibility { default := TreeVisibility.private; }
+    description: str;
+
+    multi memberships := .<tree[is TreeMembership];
+
+    multi members := distinct (.<tree[is TreeMembership].user union .owner);
+
+    multi editors := distinct (
+      (
+        select .<tree[is TreeMembership]
+        filter .role in {TreeRole.owner, TreeRole.admin, TreeRole.editor}
+      ).user
+      union .owner
+    );
+
+    access policy owner_has_full_access
+      allow all
+      using (.owner ?= global current_user);
+
+    access policy members_can_read
+      allow select
+      using (((global current_user in .members) ?? false));
+
+    access policy public_trees_are_readable
+      allow select
+      using (.visibility = TreeVisibility.public);
+  }
+
+  type TreeMembership extending Timestamped {
+    required user: User { on target delete delete source; }
+    required tree: Tree { on target delete delete source; }
+    required role: TreeRole { default := TreeRole.viewer; }
+    # The person this member identifies as, used as their default canvas focus.
+    anchor: Person { on target delete allow; }
+
+    constraint exclusive on ((.user, .tree));
+
+    access policy members_can_read
+      allow select
+      using (((global current_user in .tree.members) ?? false));
+
+    access policy owner_manages_membership
+      allow all
+      using (.tree.owner ?= global current_user);
+  }
+
+  # Privileged: no access policies. Redeemed by users who are not yet members.
+  type Invite extending Timestamped {
+    required tree: Tree { on target delete delete source; }
+    required created_by: User { on target delete delete source; }
+    required token_hash: str { constraint exclusive; }
+    required granted_role: TreeRole { default := TreeRole.contributor; }
+    # Pre-binds the invitee to an existing person so their branch grafts on correctly.
+    anchor: Person { on target delete allow; }
+    required expires_at: datetime;
+    required max_uses: int32 { default := 1; constraint min_value(1); }
+    required use_count: int32 { default := 0; constraint min_value(0); }
+    revoked_at: datetime;
+    multi accepted_by: User;
+
+    index on (.expires_at);
+  }
+}

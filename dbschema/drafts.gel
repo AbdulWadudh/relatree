@@ -1,0 +1,77 @@
+module default {
+
+  # One row per proposal, whatever produced it. Nothing here touches the live graph
+  # until a human resolves every child row and commits.
+  type DraftTree extending Timestamped {
+    required tree: Tree { on target delete delete source; }
+    required created_by: User { on target delete delete source; }
+    required origin: DraftOrigin;
+    required status: DraftStatus { default := DraftStatus.uploaded; }
+    source_media: MediaAsset { on target delete allow; }
+    # Model id and raw response are retained for audit and replay.
+    model: str;
+    raw_extraction: json;
+    error_message: str;
+    committed_at: datetime;
+
+    multi persons := .<draft[is DraftPerson];
+    multi relationships := .<draft[is DraftRelationship];
+
+    index on ((.tree, .status));
+
+    access policy editors_manage_drafts
+      allow all
+      using (((global current_user in .tree.editors) ?? false));
+  }
+
+  type DraftPerson extending Timestamped {
+    required draft: DraftTree { on target delete delete source; }
+
+    required given_name: str;
+    family_name: str;
+    required sex: Sex { default := Sex.unknown; }
+    birth_date_raw: str;
+    death_date_raw: str;
+    note: str;
+    # [x, y, w, h], normalised to the source image, for the review overlay.
+    bounding_box: json;
+    required confidence: float64 {
+      default := 0;
+      constraint min_value(0);
+      constraint max_value(1);
+    }
+
+    # Filled by lib/vision/resolve.ts. Deterministic scoring, not a model judgement.
+    match_candidate: Person { on target delete allow; }
+    match_confidence: float64 {
+      constraint min_value(0);
+      constraint max_value(1);
+    }
+    required resolution: DraftResolution { default := DraftResolution.unresolved; }
+    committed_person: Person { on target delete allow; }
+
+    access policy inherits_draft_access
+      allow all
+      using (((global current_user in .draft.tree.editors) ?? false));
+  }
+
+  type DraftRelationship extending Timestamped {
+    required draft: DraftTree { on target delete delete source; }
+    required edge_kind: DraftEdgeKind;
+    # For `parentage`, source_person is the child and target_person is the parent.
+    required source_person: DraftPerson { on target delete delete source; }
+    required target_person: DraftPerson { on target delete delete source; }
+    parentage: ParentageKind;
+    relationship_kind: RelationshipKind;
+    required confidence: float64 {
+      default := 0;
+      constraint min_value(0);
+      constraint max_value(1);
+    }
+    required resolution: DraftResolution { default := DraftResolution.unresolved; }
+
+    access policy inherits_draft_access
+      allow all
+      using (((global current_user in .draft.tree.editors) ?? false));
+  }
+}

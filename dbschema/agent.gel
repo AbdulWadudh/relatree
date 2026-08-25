@@ -1,0 +1,36 @@
+module default {
+
+  type Conversation extending Timestamped {
+    required tree: Tree { on target delete delete source; }
+    required user: User { on target delete delete source; }
+    title: str;
+    focal_person: Person { on target delete allow; }
+
+    multi messages := .<conversation[is ChatMessage];
+
+    access policy owner_only
+      allow all
+      using (.user ?= global current_user);
+  }
+
+  type ChatMessage {
+    required conversation: Conversation { on target delete delete source; }
+    required created_at: datetime {
+      default := datetime_of_statement();
+      readonly := true;
+    }
+    required role: ChatRole;
+    required content: str;
+    tool_calls: json;
+    # Persons cited in the answer; the chat renders these as canvas focus links.
+    multi cited: Person;
+    # Set when this turn produced a staged edit.
+    proposal: DraftTree { on target delete allow; }
+
+    index on (.created_at);
+
+    access policy inherits_conversation_access
+      allow all
+      using (.conversation.user ?= global current_user);
+  }
+}

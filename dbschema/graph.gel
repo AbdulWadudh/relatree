@@ -1,0 +1,166 @@
+module default {
+
+  type Person extending Timestamped {
+    required tree: Tree { on target delete delete source; }
+
+    required given_name: str { constraint max_len_value(120); }
+    family_name: str { constraint max_len_value(120); }
+    nickname: str;
+    name_prefix: str;
+    name_suffix: str;
+    multi also_known_as: str;
+
+    # `sex` maps to the GEDCOM SEX tag; `gender` is free-text self-description.
+    required sex: Sex { default := Sex.unknown; }
+    gender: str;
+
+    birth_date: cal::local_date;
+    birth_date_end: cal::local_date;
+    required birth_precision: DatePrecision { default := DatePrecision.unknown; }
+    birth_date_raw: str;
+    birth_place: str;
+
+    # Explicit, not inferred: a missing death date means unrecorded, not alive.
+    required is_deceased: bool { default := false; }
+    death_date: cal::local_date;
+    death_date_end: cal::local_date;
+    required death_precision: DatePrecision { default := DatePrecision.unknown; }
+    death_date_raw: str;
+    death_place: str;
+
+    photo: MediaAsset { on target delete allow; }
+    notes: str;
+    gedcom_xref: str;
+
+    multi parents: Person {
+      required parentage: ParentageKind { default := ParentageKind.biological; }
+      note: str;
+
+      # NOT ENFORCED HERE. "A person cannot be their own parent" is unexpressible as a
+      # constraint in Gel 7: on the type it needs `__subject__ in __subject__.parents` and
+      # `in` is a SET OF operator; on the link it needs `__source__`, which constraints
+      # reject. It is enforced in `lib/db/mutations/guards.ts` instead. See SCHEMA.md §9.
+    }
+
+    display_name := .given_name ++ (' ' ++ .family_name ?? '');
+    is_living := not .is_deceased;
+
+    multi children := .<parents[is Person];
+    multi unions := .<partners[is Relationship];
+    multi events := .<subject[is Event];
+    multi partners := (
+      select .<partners[is Relationship].partners
+      filter .id != __source__.id
+    );
+
+    constraint exclusive on ((.tree, .gedcom_xref));
+
+    index on ((.tree, .family_name));
+    index on (.birth_date);
+    index ext::pg_trgm::gin on (.display_name);
+
+    access policy readable_by_tree_audience
+      allow select
+      using (
+        ((global current_user in .tree.members) ?? false)
+        or .tree.visibility = TreeVisibility.public
+      );
+
+    # deny wins over every allow: publishing a tree must not publish its living people.
+    access policy living_people_are_hidden_from_the_public
+      deny select
+      using (
+        .is_living
+        and .tree.visibility = TreeVisibility.public
+        and not (((global current_user in .tree.members) ?? false))
+      );
+
+    access policy editors_can_write
+      allow insert, update, delete
+      using (((global current_user in .tree.editors) ?? false));
+  }
+
+  type Relationship extending Timestamped {
+    required tree: Tree { on target delete delete source; }
+    required multi partners: Person { on target delete delete source; }
+    required kind: RelationshipKind { default := RelationshipKind.unknown; }
+    required status: RelationshipStatus { default := RelationshipStatus.unknown; }
+
+    start_date: cal::local_date;
+    required start_precision: DatePrecision { default := DatePrecision.unknown; }
+    start_date_raw: str;
+    end_date: cal::local_date;
+    required end_precision: DatePrecision { default := DatePrecision.unknown; }
+    end_date_raw: str;
+    place: str;
+    gedcom_xref: str;
+
+    # NOT ENFORCED HERE. "A relationship links at least two people" needs `count()` over a
+    # multi link, and constraints cannot use SET OF functions. Enforced in
+    # `lib/db/mutations/guards.ts`. This is fallback 1 of SCHEMA.md §9, now confirmed.
+    constraint exclusive on ((.tree, .gedcom_xref));
+
+    access policy readable_by_tree_audience
+      allow select
+      using (
+        ((global current_user in .tree.members) ?? false)
+        or .tree.visibility = TreeVisibility.public
+      );
+
+    access policy editors_can_write
+      allow insert, update, delete
+      using (((global current_user in .tree.editors) ?? false));
+  }
+
+  # GEDCOM facts other than birth and death, which live denormalised on Person.
+  type Event extending Timestamped {
+    required tree: Tree { on target delete delete source; }
+    required subject: Person { on target delete delete source; }
+    required kind: EventKind;
+    label: str;
+    date: cal::local_date;
+    date_end: cal::local_date;
+    required precision: DatePrecision { default := DatePrecision.unknown; }
+    date_raw: str;
+    place: str;
+    note: str;
+    gedcom_xref: str;
+
+    constraint exclusive on ((.tree, .gedcom_xref));
+
+    access policy readable_by_tree_audience
+      allow select
+      using (
+        ((global current_user in .tree.members) ?? false)
+        or .tree.visibility = TreeVisibility.public
+      );
+
+    access policy editors_can_write
+      allow insert, update, delete
+      using (((global current_user in .tree.editors) ?? false));
+  }
+
+  # Metadata only. Bytes live in object storage under `storage_key`.
+  type MediaAsset extending Timestamped {
+    required uploader: User { on target delete delete source; }
+    # Optional: avatars belong to a user, not to a tree.
+    tree: Tree { on target delete delete source; }
+    required storage_key: str { constraint exclusive; }
+    required mime_type: str;
+    required byte_size: int64 { constraint min_value(1); }
+    required checksum_sha256: str { constraint max_len_value(64); }
+    width: int32;
+    height: int32;
+    original_filename: str;
+
+    constraint exclusive on ((.tree, .checksum_sha256));
+
+    access policy uploader_has_full_access
+      allow all
+      using (.uploader ?= global current_user);
+
+    access policy tree_members_can_read
+      allow select
+      using (((global current_user in .tree.members) ?? false));
+  }
+}

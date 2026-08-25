@@ -1,0 +1,62 @@
+using extension pg_trgm;
+
+module default {
+
+  global current_user_id: uuid;
+
+  global current_user := (
+    assert_single((select User filter .id = global current_user_id))
+  );
+
+  scalar type Sex extending enum<male, female, intersex, unknown>;
+
+  scalar type DatePrecision extending enum<
+    exact, about, before, after, between, estimated, calculated, unknown
+  >;
+
+  scalar type ParentageKind extending enum<
+    biological, adoptive, step, foster, guardian, surrogate, unknown
+  >;
+
+  scalar type RelationshipKind extending enum<
+    marriage, civil_union, partnership, engagement, unknown
+  >;
+
+  scalar type RelationshipStatus extending enum<
+    active, separated, divorced, annulled, widowed, unknown
+  >;
+
+  scalar type EventKind extending enum<
+    baptism, burial, cremation, immigration, emigration, naturalization,
+    residence, occupation, education, military, religion, other
+  >;
+
+  scalar type TreeRole extending enum<owner, admin, editor, contributor, viewer>;
+
+  scalar type TreeVisibility extending enum<private, link_shared, public>;
+
+  scalar type DraftOrigin extending enum<vision, agent, gedcom, manual>;
+
+  scalar type DraftStatus extending enum<
+    uploaded, parsing, review, committing, committed, discarded, failed
+  >;
+
+  # `create` is a reserved keyword and cannot be an enum member without backticks, which
+  # would then have to be repeated in every query. `create_new` says the same thing.
+  scalar type DraftResolution extending enum<unresolved, create_new, merge, ignore>;
+
+  scalar type DraftEdgeKind extending enum<parentage, partnership>;
+
+  scalar type ChatRole extending enum<user, assistant, tool>;
+
+  abstract type Timestamped {
+    required created_at: datetime {
+      default := datetime_of_statement();
+      readonly := true;
+    }
+    required updated_at: datetime {
+      default := datetime_of_statement();
+      rewrite insert, update using (datetime_of_statement());
+    }
+  }
+}
